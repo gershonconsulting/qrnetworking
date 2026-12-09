@@ -1,0 +1,29 @@
+name = "qrnetworking"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+keep_vars = true
+
+# D1 database "qrnetworking" (schema: migrations/). Apply with: npx wrangler d1 migrations apply qrnetworking --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "qrnetworking"
+database_id = "6d62f238-f185-4a73-a699-45b00545a7c5"
+migrations_dir = "migrations"
+
+[vars]
+PUBLIC_ORIGIN = "https://www.qrnetworking.com"
+LINKEDIN_CLIENT_ID = "786zlf9s8q5jt6"
+OPEN_SIGNUP = "0"
+
+# Secrets (Cloudflare dashboard -> Worker -> Settings -> Variables, never in this file):
+#   APP_PASSWORD            built-in owner sign-in (leave email empty) + session signing fallback
+#   SESSION_SECRET          optional, signs session cookies (defaults to APP_PASSWORD)
+#   LINKEDIN_CLIENT_SECRET  LinkedIn developer app "QRNetworking.com"
+#   RESEND_API_KEY          optional, emails temporary passwords to new users
+
+# Custom domains (enable once qrnetworking.com is a zone in this Cloudflare account):
+# routes = [
+#   { pattern = "www.qrnetworking.com", custom_domain = true },
+#   { pattern = "qrnetworking.com", custom_domain = true }
+# ]

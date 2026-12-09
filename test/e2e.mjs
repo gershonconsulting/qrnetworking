@@ -1,0 +1,109 @@
+// End-to-end check against a running worker: `npm run dev` (APP_PASSWORD=test-owner-pass in .dev.vars), then `npm run e2e`.
+// Uses a fresh random email each run, so it can be repeated on the same local database.
+const BASE = process.env.BASE || 'http://127.0.0.1:8787';
+const OWNER_PW = process.env.OWNER_PW || 'test-owner-pass';
+let pass = 0, fail = 0;
+const ok = (c, name, extra = '') => { if (c) { pass++; console.log('  ✓', name); } else { fail++; console.log('  ✗', name, extra); } };
+
+function agent() {
+  const jar = {};
+  return async function req(path, { method = 'GET', form, headers = {} } = {}) {
+    const h = { ...headers, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') };
+    let body;
+    if (form) { body = new URLSearchParams(form); h['content-type'] = 'application/x-www-form-urlencoded'; }
+    const r = await fetch(BASE + path, { method, headers: h, body, redirect: 'manual' });
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1); }
+    const text = await r.text();
+    return { status: r.status, loc: r.headers.get('location') || '', text, type: r.headers.get('content-type') || '' };
+  };
+}
+
+const owner = agent(), member = agent(), anon = agent();
+let r;
+
+console.log('public pages');
+r = await anon('/'); ok(r.status === 200 && r.text.includes('QRNetworking <b>by Gershon.AI</b>') && r.text.includes('<svg'), 'homepage with brand and QR');
+r = await anon('/privacy'); ok(r.status === 200 && r.text.includes('Privacy Policy'), 'privacy page');
+r = await anon('/PrivacyPolicy'); ok(r.status === 301 && r.loc === '/privacy', '/PrivacyPolicy redirects');
+r = await anon('/terms'); ok(r.status === 200, 'terms page');
+r = await anon('/c/demo'); ok(r.status === 200 && r.text.includes('Alex Morgan'), 'demo card');
+r = await anon('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), '/app needs sign-in');
+r = await anon('/c/nonexistent1'); ok(r.status === 404, 'unknown card 404');
+r = await anon('/login', { method: 'POST', form: { email: '', password: 'wrong' } }); ok(r.status === 401, 'wrong owner password refused');
+r = await anon('/login', { method: 'POST', form: { email: '', password: OWNER_PW }, headers: { origin: 'https://evil.example' } }); ok(r.status === 403, 'cross-site POST refused');
+
+console.log('owner + admin');
+r = await owner('/login', { method: 'POST', form: { email: '', password: OWNER_PW } }); ok(r.status === 303 && r.loc === '/app', 'owner signs in');
+r = await owner('/app'); ok(r.status === 200 && r.text.includes('My QR card'), 'owner home');
+const email = `m${Date.now()}@example.com`;
+r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Mia Member', email, title: 'Buyer', company: 'Acme', role: 'member' } });
+const temp = (r.text.match(/class="secret">([^<]+)</) || [])[1];
+ok(r.status === 200 && temp, 'admin creates user, temp password shown');
+r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Dup', email, role: 'member' } }); ok(r.status === 303 && r.loc.includes('already'), 'duplicate email refused');
+
+r = await owner('/app/events', { method: 'POST', form: { name: 'Test Expo 2027', starts_on: '2027-01-06', venue: 'Las Vegas' } });
+const eventId = (r.loc.match(/\/app\/events\/(e[a-z0-9]+)/) || [])[1];
+ok(eventId, 'event created');
+r = await owner(`/app/events/${eventId}/attendees`, { method: 'POST', form: { name: 'Sam Speaker', title: 'CTO', company: 'Globex', email: 'sam@globex.test', linkedin_url: 'linkedin.com/in/samspeaker', category: 'Speaker' } });
+ok(r.status === 303 && r.loc.includes('Added'), 'attendee added');
+r = await owner(`/app/events/${eventId}/import`, { method: 'POST', form: { csv: 'Name,Title,Company,Email,LinkedIn,Category\nAna Silva,CEO,"Foo, Ltd",ana@foo.test,https://www.linkedin.com/in/anasilva,Exhibitor\nBo Chen,Engineer,Initech,,,\n' } });
+ok(r.loc.includes('Imported%202%20attendees'), 'CSV import of 2 attendees', r.loc);
+r = await owner(`/app/events/${eventId}`);
+ok(r.text.includes('Ana Silva') && r.text.includes('Foo, Ltd') && r.text.includes('Sam Speaker'), 'event page lists attendees');
+const tokens = [...r.text.matchAll(/\/app\/badge\/([a-z0-9]+)/g)].map(m => m[1]);
+ok(tokens.length === 3, '3 badge links');
+r = await owner(`/app/events/${eventId}/badges`); ok(r.status === 200 && (r.text.match(/class="bdg"/g) || []).length === 3 && r.text.includes('SPEAKER'), 'badge sheet with 3 badges');
+r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('text/csv') && r.text.includes('Badge link'), 'attendees CSV');
+
+console.log('member');
+r = await member('/login', { method: 'POST', form: { email, password: temp } }); ok(r.status === 303 && r.loc.startsWith('/app/profile'), 'member signs in, must change password');
+r = await member('/app'); ok(r.status === 303 && r.loc.startsWith('/app/profile'), 'forced to profile until password set');
+r = await member('/app/profile', { method: 'POST', form: { what: 'password', password: 'short' } }); ok(r.loc.includes('10%20characters'), 'short password refused');
+r = await member('/app/profile', { method: 'POST', form: { what: 'password', password: 'a-good-new-password' } }); ok(r.loc.includes('Password%20saved'), 'password set');
+r = await member('/app'); ok(r.status === 200, 'member home after password');
+r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia Member', title: 'Head of Buying', company: 'Acme', linkedin_url: 'miamember' } }); ok(r.loc.includes('Card%20saved'), 'card saved');
+r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia', linkedin_url: 'https://example.com/x' } }); ok(r.loc.includes('LinkedIn%20URL'), 'bad LinkedIn URL refused');
+r = await member('/app/events'); ok(r.status === 403, 'member cannot open events');
+r = await member('/app/admin'); ok(r.status === 403, 'member cannot open admin');
+
+console.log('scan + contacts');
+r = await member('/app/scan', { method: 'POST', form: { raw: `${BASE}/c/${tokens[0]}` } });
+const c1 = (r.loc.match(/\/app\/contacts\/(k[a-z0-9]+)/) || [])[1];
+ok(c1, 'scan own-format badge saves contact');
+r = await member('/app/scan', { method: 'POST', form: { raw: `https://www.qrnetworking.com/c/${tokens[0]}` } });
+ok(r.loc.includes(c1), 'scanning the same badge again does not duplicate');
+r = await member('/app/scan', { method: 'POST', form: { raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Val Card\nORG:Vandelay\nEMAIL:val@vandelay.test\nEND:VCARD' } });
+const c2 = (r.loc.match(/\/app\/contacts\/(k[a-z0-9]+)/) || [])[1]; ok(c2, 'scan vCard saves contact');
+r = await member('/app/scan', { method: 'POST', form: { manual: 'XYZ-BADGE-000123' } }); ok(/\/app\/contacts\/k/.test(r.loc), 'unknown QR text saved for editing');
+r = await member(`/app/contacts/${c2}`, { method: 'POST', form: { name: 'Val Card', company: 'Vandelay', notes: 'Met at booth 12', email: 'val@vandelay.test' } }); ok(r.loc.includes('Saved'), 'contact edited');
+r = await member('/app/contacts?q=booth'); ok(r.text.includes('Val Card') && !r.text.includes('Ana Silva') && !r.text.includes('Sam Speaker'), 'search by notes');
+r = await member('/app/contacts.csv'); ok(r.text.includes('Met at booth 12') && r.text.split('\r\n').length >= 4, 'contacts CSV');
+r = await member('/app/contacts.vcf'); ok((r.text.match(/BEGIN:VCARD/g) || []).length === 3, 'contacts vCards');
+r = await owner(`/app/contacts/${c2}`); ok(r.status === 404, 'other users cannot see my contacts');
+r = await member(`/app/contacts/${c2}`, { method: 'POST', form: { delete: '1' } }); ok(r.loc.includes('deleted'), 'contact deleted');
+
+console.log('card pages + LinkedIn');
+r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn') && r.text.includes('Sign in to save'), 'public card page with LinkedIn connect');
+r = await anon(`/c/${tokens[1]}`); ok(r.text.includes('Find on LinkedIn') && r.text.includes('search/results/people'), 'card without LinkedIn offers LinkedIn search');
+r = await anon(`/c/${tokens[1]}.vcf`); ok(r.type.includes('vcard') && r.text.includes('BEGIN:VCARD'), 'card vCard download');
+r = await member(`/c/${tokens[1]}/save`, { method: 'POST' }); ok(r.status === 303 && r.loc.includes('/app/contacts/'), 'save from card page');
+r = await member(`/c/${tokens[1]}`); ok(r.text.includes('Saved to your contacts'), 'card shows saved state');
+r = await anon('/auth/linkedin'); ok(r.status === 302 && r.loc.startsWith('https://www.linkedin.com/oauth/v2/authorization') && r.loc.includes('client_id=786zlf9s8q5jt6') && r.loc.includes('scope=openid+profile+email'), 'LinkedIn redirect');
+r = await anon('/callback?code=x&state=forged.sig'); ok(r.status === 303 && r.loc.includes('expired'), 'forged LinkedIn state refused');
+
+console.log('admin actions');
+r = await owner('/app/admin'); const uid = (r.text.match(new RegExp(`/app/admin/users/(u[a-z0-9]+)"[\\s\\S]*?`)) || [])[1];
+const memberId = [...r.text.matchAll(/\/app\/admin\/users\/(u[a-z0-9]+)/g)].map(m => m[1]).find(Boolean);
+ok(r.text.includes(email), 'admin sees new user');
+r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'deactivate' } }); ok(r.loc.includes('deactivated'), 'deactivate user');
+r = await member('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), 'deactivated user signed out');
+r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'activate' } }); ok(r.loc.includes('active'), 'reactivate');
+r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'reset' } }); ok(/class="secret"/.test(r.text), 'reset password shows new temp password');
+r = await owner(`/app/events/${eventId}/delete`, { method: 'POST' }); ok(r.loc.includes('deleted'), 'event deleted');
+r = await anon(`/c/${tokens[0]}`); ok(r.status === 404, 'badge of deleted event is gone');
+r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'delete' } }); ok(r.loc.includes('deleted'), 'user deleted');
+r = await owner('/logout'); ok(r.status === 303, 'sign out');
+void uid;
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

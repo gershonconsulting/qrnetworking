@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseScan, parseCsv, attendeeFromRow, vcard, csv, qrSvg } from '../src/cards.js';
+import { normLinkedIn, slugify, hashPassword, checkPassword } from '../src/lib.js';
+
+test('own badge link -> token', () => {
+  assert.equal(parseScan('https://www.qrnetworking.com/c/abc23xyz9k').token, 'abc23xyz9k');
+  assert.equal(parseScan('https://qrnetworking.com/c/abc23xyz9k?x=1').token, 'abc23xyz9k');
+  assert.equal(parseScan('http://127.0.0.1:8787/c/abcdef', 'http://127.0.0.1:8787').token, 'abcdef');
+  assert.equal(parseScan('https://evil.example/c/abcdef').token, '');
+});
+test('vCard', () => {
+  const p = parseScan('BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane;;;\nFN:Jane Doe\nORG:Acme\\, Inc.;Sales\nTITLE:CEO\nEMAIL;TYPE=WORK:jane@acme.com\nTEL:+1 555 0100\nURL:https://linkedin.com/in/janedoe\nEND:VCARD');
+  assert.equal(p.name, 'Jane Doe'); assert.equal(p.company, 'Acme, Inc.'); assert.equal(p.title, 'CEO');
+  assert.equal(p.email, 'jane@acme.com'); assert.equal(p.phone, '+1 555 0100');
+  assert.equal(p.linkedin_url, 'https://linkedin.com/in/janedoe');
+});
+test('MECARD', () => {
+  const p = parseScan('MECARD:N:Doe,John;TEL:123456789;EMAIL:john@x.com;ORG:X Corp;;');
+  assert.equal(p.name, 'John Doe'); assert.equal(p.email, 'john@x.com'); assert.equal(p.company, 'X Corp');
+});
+test('linkedin url, email, plain text', () => {
+  assert.equal(parseScan('https://www.linkedin.com/in/someone/').linkedin_url, 'https://www.linkedin.com/in/someone/');
+  assert.equal(parseScan('a@b.co').email, 'a@b.co');
+  const p = parseScan('Sam Lee\nGlobex\nCTO\nsam@globex.com');
+  assert.equal(p.name, 'Sam Lee'); assert.equal(p.company, 'Globex'); assert.equal(p.email, 'sam@globex.com');
+  assert.ok(parseScan('ID:99812734').notes || parseScan('ID:99812734').name);
+});
+test('csv import', () => {
+  const rows = parseCsv('First name,Last name,Company,Email,LinkedIn\n"Ana","Silva","Foo, Ltd",ana@foo.com,linkedin.com/in/ana\n\n').map(attendeeFromRow);
+  assert.equal(rows.length, 1); assert.equal(rows[0].name, 'Ana Silva'); assert.equal(rows[0].company, 'Foo, Ltd');
+  assert.equal(rows[0].linkedin_url, 'https://linkedin.com/in/ana');
+  const tab = parseCsv('Name\tCompany\nBo\tBar').map(attendeeFromRow);
+  assert.equal(tab[0].company, 'Bar');
+});
+test('exports', () => {
+  const v = vcard({ name: 'Jane Q Doe', company: 'A;B', email: 'j@x.com', linkedin_url: 'https://linkedin.com/in/j' });
+  assert.match(v, /N:Doe;Jane Q;;;/); assert.ok(v.includes('ORG:A\\;B'));
+  const c = csv([{ name: '=cmd', notes: 'a,"b"' }], [['name', 'Name'], ['notes', 'Notes']]);
+  assert.match(c, /'=cmd/); assert.match(c, /"a,""b"""/);
+  assert.match(qrSvg('hello'), /^<svg/);
+});
+test('helpers', async () => {
+  assert.equal(normLinkedIn('janedoe'), 'https://www.linkedin.com/in/janedoe');
+  assert.equal(normLinkedIn('https://example.com/x'), '');
+  assert.equal(slugify('CES 2027 — Las Vegas!'), 'ces-2027-las-vegas');
+  const h = await hashPassword('secret-pass');
+  assert.ok(await checkPassword('secret-pass', h.salt, h.hash));
+  assert.ok(!(await checkPassword('nope', h.salt, h.hash)));
+});

@@ -1,0 +1,24 @@
+# QRNetworking.com — STATUS (updated 2026-12-09)
+
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.0.0
+Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, schema applied 2026-12-09). Push to main deploys once Workers Builds is connected.
+
+## ✅ Done
+- ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
+- ✅ Homepage "QRNetworking.com by Gershon.AI" (events.gershon.ai look), privacy policy, terms
+- ✅ Sign-in: email + password, built-in owner (APP_PASSWORD), Sign in with LinkedIn (OIDC, client 786zlf9s8q5jt6)
+- ✅ Personal QR card per user; badge scan page with Connect on LinkedIn / vCard / save
+- ✅ Scanner in the phone browser; contacts with notes, search, follow-up email, CSV + vCard export
+- ✅ Events: attendees by form or pasted CSV, printable 4×3 in QR badges (6 per letter page)
+- ✅ Admin: create users (temp password, Resend email optional), reset, role, deactivate, delete
+- ✅ Tests: npm test 7/7, e2e 55/55 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+
+## ❌ Open
+- ❌ Connect Workers Builds to this repo (Cloudflare dashboard) and set secrets APP_PASSWORD, LINKEDIN_CLIENT_SECRET
+- ❌ qrnetworking.com DNS is at Tierra (ns1/ns2.tierra.net, mail mx1/mx2.daemonmail.net); www forwards to a dead sandbox. Needs zone on Cloudflare, then enable custom-domain routes in wrangler.toml
+- ❌ LinkedIn app: add product "Sign In with LinkedIn using OpenID Connect"; redirect URL https://www.qrnetworking.com/callback already set
+- ❌ Old app features not ported: email/LinkedIn "pattern guessing" with accuracy scores, Firebase Analytics, event-specific email templates
+- ❌ Optional: RESEND_API_KEY + verified sending domain for invite emails
+
+## Known issues
+- Camera scanning needs HTTPS (works on the real domain / workers.dev, not on plain http)
