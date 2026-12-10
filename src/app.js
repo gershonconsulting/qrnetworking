@@ -132,8 +132,10 @@ ${rows.length ? contactTable(rows) : '<div class="card muted">No contacts yet. <
 async function contactPage(env, user, url, id) {
   const k = await env.DB.prepare('SELECT * FROM contacts WHERE id = ? AND user_id = ?').bind(id, user.id).first();
   if (!k) return null;
-  const subject = `Great meeting you${k.company ? ' — ' + k.company : ''}`;
-  const bodyTxt = `Hi ${(k.name || '').split(' ')[0] || 'there'},\n\nGreat meeting you at the event. I'd love to stay in touch and continue our conversation.\n\nBest,\n${user.name || ''}${user.linkedin_url ? '\n' + user.linkedin_url : ''}`;
+  const ev = k.event_id ? await env.DB.prepare('SELECT name FROM events WHERE id = ?').bind(k.event_id).first() : null;
+  const where = ev?.name || 'the event';
+  const subject = ev?.name ? `Met at ${ev.name}` : 'Great meeting you';
+  const bodyTxt = `Hi ${(k.name || '').split(' ')[0] || 'there'},\n\nWe met at ${where}. Let's keep in touch.\n\nI used QRNetworking.com to scan and manage my connections at ${where}. You can do it too: https://www.qrnetworking.com\n\nBest,\n${user.name || ''}${user.linkedin_url ? '\n' + user.linkedin_url : ''}`;
   const f = (name, label, val, type = 'text') => `<div class="field"><label class="l" for="${name}">${label}</label><input class="inp" id="${name}" name="${name}" type="${type}" value="${esc(val)}"></div>`;
   return appPage({
     title: k.name || 'Contact', user, active: 'people',

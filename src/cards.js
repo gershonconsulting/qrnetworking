@@ -135,6 +135,22 @@ export function parseScan(raw, origin = '') {
     return out;
   }
 
+  // Trade-show badge links (from the original QRNetworking app, CES 2026):
+  // https://l4e.us/AKL/19645/LASTNAME/FIRSTNAME/COMPANY-NAME
+  const l4e = text.match(/^https?:\/\/(?:www\.)?l4e\.us\/(.+)$/i);
+  if (l4e) {
+    const seg = l4e[1].split(/[?#]/)[0].split('/').filter(Boolean).map(s => decodeURIComponent(s));
+    if (seg.length >= 5) {
+      const cap = w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '';
+      const words = s => s.split(/[-_ ]+/).filter(Boolean).map(cap).join(' ');
+      const [last, first, company] = seg.slice(-3);
+      out.name = [words(first), words(last)].filter(Boolean).join(' ');
+      out.company = words(company);
+      out.website = '';
+      return out;
+    }
+  }
+
   if (/linkedin\.com\/in\//i.test(text)) { out.linkedin_url = normLinkedIn(text.match(/\S*linkedin\.com\/in\/[^\s?#]+/i)[0]); return out; }
   if (/^mailto:/i.test(text)) { out.email = decodeURIComponent(text.slice(7).split('?')[0]); return out; }
   if (isEmail(text)) { out.email = text; return out; }

@@ -26,6 +26,10 @@ test('linkedin url, email, plain text', () => {
   assert.equal(p.name, 'Sam Lee'); assert.equal(p.company, 'Globex'); assert.equal(p.email, 'sam@globex.com');
   assert.ok(parseScan('ID:99812734').notes || parseScan('ID:99812734').name);
 });
+test('trade-show badge link (l4e.us, CES)', () => {
+  const p = parseScan('https://l4e.us/AKL/19645/ATTIA/OLIVIER/GERSHON-CONSULT');
+  assert.equal(p.name, 'Olivier Attia'); assert.equal(p.company, 'Gershon Consult'); assert.equal(p.token, '');
+});
 test('csv import', () => {
   const rows = parseCsv('First name,Last name,Company,Email,LinkedIn\n"Ana","Silva","Foo, Ltd",ana@foo.com,linkedin.com/in/ana\n\n').map(attendeeFromRow);
   assert.equal(rows.length, 1); assert.equal(rows[0].name, 'Ana Silva'); assert.equal(rows[0].company, 'Foo, Ltd');
