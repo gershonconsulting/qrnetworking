@@ -9,6 +9,6 @@
     "dev": "wrangler d1 migrations apply qrnetworking --local && wrangler dev",
     "deploy": "wrangler d1 migrations apply qrnetworking --remote && wrangler deploy"
   },
-  "dependencies": { "qrcode-generator": "^1.4.4" },
+  "dependencies": { "qrcode-generator": "^2.0.4" },
   "devDependencies": { "wrangler": "^4.0.0" }
 }
