@@ -140,6 +140,28 @@ console.log('admin actions');
 r = await owner('/app/admin'); const uid = (r.text.match(new RegExp(`/app/admin/users/(u[a-z0-9]+)"[\\s\\S]*?`)) || [])[1];
 const memberId = (r.text.split(email)[1].match(/\/app\/admin\/users\/(u[a-z0-9]+)/) || [])[1];
 ok(r.text.includes(email), 'admin sees new user');
+
+console.log('individual plan (needs STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET=whsec_localtest in .dev.vars)');
+const WH = process.env.WH_SECRET || 'whsec_localtest';
+r = await anon('/pricing'); ok(r.text.includes('id="individuals"') && r.text.includes('Show Pass') && r.text.includes('$25') && r.text.includes('$69') && r.text.includes('$79'), 'pricing shows individual plans');
+r = await member('/app/plan'); ok(r.status === 200 && r.text.includes('18 of 20 contacts left'), 'event badges do not count (2 of 20 used)', (r.text.match(/\d+ of \d+ contacts left/) || [])[0]);
+for (let i = 0; i < 18; i++) await member('/app/scan', { method: 'POST', form: { raw: `BEGIN:VCARD\nVERSION:3.0\nFN:Bulk Person ${i}\nEND:VCARD` } });
+r = await member('/app/scan', { method: 'POST', form: { raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:One Too Many\nEND:VCARD' } }); ok(r.loc.startsWith('/app/plan?e='), 'contact 21 blocked, sent to My plan');
+r = await member(`/c/${tokens[2]}/save`, { method: 'POST' }); ok(r.loc.includes('/app/contacts/'), 'event badge still saves after the free contacts');
+const whook = async (body, sigSecret = WH) => {
+  const t = Math.floor(Date.now() / 1000), k = await crypto.subtle.importKey('raw', new TextEncoder().encode(sigSecret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(t + '.' + body)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  return fetch(BASE + '/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': `t=${t},v1=${sig}`, 'content-type': 'application/json' }, body });
+};
+const paid = (id, product) => JSON.stringify({ type: 'checkout.session.completed', data: { object: { id, payment_status: 'paid', client_reference_id: memberId, metadata: { user_id: memberId, product }, amount_total: 2500, currency: 'usd' } } });
+const sess = 'cs_test_' + Date.now();
+ok((await whook(paid(sess, 'pack50'), 'wrong')).status === 400, 'webhook with bad signature refused');
+ok((await whook(paid(sess, 'pack50'))).status === 200, 'webhook accepted');
+ok((await whook(paid(sess, 'pack50'))).status === 200, 'webhook retry accepted');
+r = await member('/app/plan'); ok(r.text.includes('50 of 70 contacts left'), 'pack of 50 added once (retry ignored)', (r.text.match(/\d+ of \d+ contacts left/) || [])[0]);
+r = await member('/app/scan', { method: 'POST', form: { raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Now Allowed\nEND:VCARD' } }); ok(r.loc.includes('/app/contacts/'), 'scanning works again after the pack');
+await whook(paid(sess + 'p', 'pass7'));
+r = await member('/app/plan'); ok(r.text.includes('Show Pass: unlimited until'), 'Show Pass active');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'deactivate' } }); ok(r.loc.includes('deactivated'), 'deactivate user');
 r = await member('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), 'deactivated user signed out');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'activate' } }); ok(r.loc.includes('active'), 'reactivate');

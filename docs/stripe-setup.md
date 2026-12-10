@@ -1,6 +1,6 @@
 # QRNetworking.com: Stripe setup (for Charles)
 
-**Goal:** connect QRNetworking.com to Stripe so organizers pay once per event, by number of participants. Claude writes the payment code; you only set up Stripe and Cloudflare. Plan on about 30 minutes.
+**Goal:** connect QRNetworking.com to Stripe so organizers pay once per event, by number of participants, and individuals (no event) can buy contact packs. Claude writes the payment code; you only set up Stripe and Cloudflare. Plan on about 30 minutes.
 
 **Never paste a secret key or webhook secret in chat, email or Slack.** Type them only into Cloudflare (step 6).
 
@@ -13,6 +13,17 @@
 | Event 300 | up to 300 | $249 |
 | Event 1,000 | up to 1,000 | $599 |
 | More than 1,000 | quote | handled by email, no product |
+
+### Individuals (no event, approved by Olivier 2026-12-10)
+
+| Product | What it gives | Price |
+|---|---|---|
+| Free | first 20 contacts per account | $0 (no Stripe product needed) |
+| Contact pack 50 | 50 more contacts, never expire | $25 |
+| Contact pack 200 | 200 more contacts, never expire | $69 |
+| Show Pass | unlimited contacts for 7 days | $79 |
+
+Scanning badges of an event that runs on QRNetworking is always free and never counts. **The individual plan is already built and live in the app**: it starts charging as soon as the two Cloudflare secrets of step 6 exist. Until then nobody is blocked.
 
 Promotional codes (for example GERSHONFRIEND = free) are handled inside QRNetworking. An event with a 100% code skips Stripe entirely. Nothing to set up in Stripe for them.
 
@@ -34,13 +45,16 @@ Turn on **Test mode** (toggle, top right). Do steps 3 to 6 in test mode first. C
 
 ## 3. Products and prices
 
-**Product catalog → + Add product.** Create 3 products, each with **one-off** pricing in **USD**:
+**Product catalog → + Add product.** Create 6 products, each with **one-off** pricing in **USD** (not recurring):
 
 | Product name | Description | Price | Lookup key (under "More options") |
 |---|---|---|---|
 | QRNetworking Event 100 | One event, up to 100 participants | 99.00 USD, one-off | `qrn_event_100` |
 | QRNetworking Event 300 | One event, up to 300 participants | 249.00 USD, one-off | `qrn_event_300` |
 | QRNetworking Event 1,000 | One event, up to 1,000 participants | 599.00 USD, one-off | `qrn_event_1000` |
+| QRNetworking Contact pack 50 | 50 contacts for individuals, never expire | 25.00 USD, one-off | `qrn_pack_50` |
+| QRNetworking Contact pack 200 | 200 contacts for individuals, never expire | 69.00 USD, one-off | `qrn_pack_200` |
+| QRNetworking Show Pass | Unlimited contacts for 7 days | 79.00 USD, one-off | `qrn_show_pass` |
 
 The lookup keys matter. The app finds the prices by these keys, so prices can change later without code changes. If you can't find the lookup key field, copy each **price ID** (`price_...`) instead. Price IDs are not secret.
 
@@ -87,7 +101,7 @@ Click **Deploy** (or Save and deploy) after adding them.
 
 Reply in the QRNetworking project with:
 - "Stripe test setup done"
-- the 3 lookup keys (or the 3 price IDs if you used those)
+- the 6 lookup keys (or the 6 price IDs if you used those). The three individual products **must** use the lookup keys `qrn_pack_50`, `qrn_pack_200`, `qrn_show_pass` because the app already looks for them
 - whether Stripe Tax is on
 
 Do **not** send the keys themselves. Claude then builds the payment step:
@@ -96,7 +110,7 @@ Do **not** send the keys themselves. Claude then builds the payment step:
 - the webhook that marks the event as paid
 - receipts and the admin view
 
-Claude tests it with Stripe test cards and reports back.
+Claude tests it with Stripe test cards and reports back. To test the individual plan yourself: sign in, open **My plan**, buy a pack with card `4242 4242 4242 4242` (any future date, any CVC), and check that the contacts left go up.
 
 ## 8. Go live
 
@@ -109,4 +123,5 @@ After Olivier approves the test flow:
 
 - **Plan changes:** if an event grows past its plan (for example from 100 to 150 participants), should the organizer pay the price difference ($249 − $99 = $150) or the full higher price? Default: the difference.
 - **Refunds:** should refunds be allowed after badges are printed? Default: refund only on request, by email, decided by an admin.
+- **Later option (not now):** an annual unlimited plan for individuals, around $199/year.
 - **Invoices:** do organizers need a formal invoice with their company details? Default: a Stripe receipt only.

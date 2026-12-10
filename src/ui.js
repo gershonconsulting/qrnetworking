@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.8.1';
+export const VERSION = '1.9.0';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -115,6 +115,7 @@ const ICONS = {
   card: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M15 10h3M15 13h3"/></svg>',
   event: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
   dash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+  plan: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
   admin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg>',
 };
 
@@ -128,7 +129,7 @@ export function appPage({ title, user, active = '', body, head = '' }) {
   return page({
     title: title + ' · QRNetworking', head,
     body: `<div class="shell"><aside class="side noprint">${brand('/app')}
-<div class="navhead">As a user</div>${n('/app', 'home', 'Dashboard')}${n('/app/scan', 'scan', 'Scan a badge')}${n('/app/contacts', 'people', 'My contacts')}${n('/app/profile', 'card', 'My card')}${mgr}
+<div class="navhead">As a user</div>${n('/app', 'home', 'Dashboard')}${n('/app/scan', 'scan', 'Scan a badge')}${n('/app/contacts', 'people', 'My contacts')}${n('/app/profile', 'card', 'My card')}${n('/app/plan', 'plan', 'My plan')}${mgr}
 <div class="foot"><div>${esc(user.name || user.email || 'Signed in')}</div><div style="margin-top:6px"><a href="/logout">Sign out</a> · v${VERSION}</div></div></aside>
 <main class="main">${body}</main></div>`,
   });

@@ -3,6 +3,7 @@ import { esc, html } from './lib.js';
 import { publicPage, page, avatar, LOGO } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
 import { LI_ICON } from './auth.js';
+import { PACKS as INDIV } from './billing.js'; // individual plan, 2026-12-10
 
 // Homepage in the gershon.ai style: night-navy hero with a network of nodes, serif headline, warm horizon, cream body.
 export function homePage(user, origin) {
@@ -67,22 +68,30 @@ export function pricingPage(user) {
   const card = p => `<div class="pc${p.popular ? ' pop' : ''}">${p.popular ? '<span class="tag">Most popular</span>' : ''}<div class="geye r">${p.name}</div>
 <div class="pr">$${p.price}<small>${p.price ? ' per event' : ''}</small></div><div class="pm">Up to <b>${p.max.toLocaleString('en-US')}</b> participants</div><p>${p.blurb}</p>
 <a class="${p.popular ? 'gb' : 'gb2 dk'}" href="${start}">${p.price ? 'Create your event' : 'Start free'}</a></div>`;
+  const solo = user ? '/app/plan' : '/auth/linkedin?next=%2Fapp%2Fplan';
+  const icard = p => `<div class="pc${p.popular ? ' pop' : ''}">${p.popular ? '<span class="tag">Best value</span>' : ''}<div class="geye r">${p.name}</div>
+<div class="pr">$${p.price}<small>${p.days ? ` for ${p.days} days` : ' one time'}</small></div><div class="pm">${p.days ? '<b>Unlimited</b> contacts' : `<b>${p.contacts}</b> contacts`}</div><p>${p.blurb}</p>
+<a class="${p.popular ? 'gb' : 'gb2 dk'}" href="${solo}">${user ? 'Get it' : 'Start free'}</a></div>`;
   const body = `<div class="gh sm">
 <nav class="gnav"><a class="gbrand" href="/">${big}<span><b>QRNetworking</b><i>.com</i><small>by Gershon.AI</small></span></a>
-<div class="glinks"><a href="/#how">How it works</a><a href="/#features">Features</a><a href="/pricing">Pricing</a><a href="https://gershon.ai">Gershon.AI</a></div>
+<div class="glinks"><a href="/#how">How it works</a><a href="/#features">Features</a><a href="/pricing">Pricing</a><a href="/pricing#individuals">Individuals</a><a href="https://gershon.ai">Gershon.AI</a></div>
 ${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" href="/login">Sign in</a>'}</nav>
 <div class="ghero one"><div><div class="geye">Pricing · per event</div><h1>Simple pricing, <em>per event.</em></h1>
-<p class="glead">Pay once per event, based on how many participants you upload. Every plan includes every feature. Attendees never pay.</p></div></div></div>
+<p class="glead">Pay once per event, based on how many participants you upload. Every plan includes every feature. Attendees never pay. Going to a show on your own? See <a href="#individuals" style="color:#fff;text-decoration:underline">plans for individuals</a>.</p></div></div></div>
 <main class="gbody"><section style="padding-top:56px"><div class="pgrid">${PLANS.map(card).join('')}</div>
 <div class="pinc"><div><div class="geye r">Included in every plan</div><h2>Everything, for every event.</h2></div><ul>${inc.map(i => `<li>${i}</li>`).join('')}</ul></div>
 <p class="gsub" style="max-width:none">More than 1,000 participants, a series of events or a trade-show organizer? <a href="mailto:hello@gershon.ai?subject=QRNetworking%20quote" style="color:#FE1B04">Ask us for a quote</a>. Prices in US dollars. Have a promotional code? Enter it when you create your event.</p></section>
+<section id="individuals" style="padding-top:8px"><div class="geye r">For individuals · no event needed</div><h2 class="gh2">Networking at a show that doesn't run QRNetworking?</h2>
+<p class="gsub">Scan any badge, vCard or LinkedIn QR with your phone. Your first <b>20 contacts are free</b>. Then pick a pack. Badges from a QRNetworking event are always free and never count.</p>
+<div class="pgrid three">${INDIV.map(icard).join('')}</div>
+<p class="gsub" style="max-width:none;font-size:14px">One-time payments, no subscription. Packs never expire. Badge formats from NRF and CES (first name, last name, company) are read automatically.</p></section>
 <section class="gband"><div><div class="geye r">Start now</div><h2>Events up to 25 participants are free.</h2><p>Sign in with LinkedIn, create your event and print your badges today.</p></div>
 <div class="gbc"><a class="gb" href="${start}">${user ? 'Create your event' : `${LI_ICON} Start with LinkedIn`}</a><a class="gb2" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI →</a></div></section></main>
 <footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/pricing">Pricing</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a></footer>`;
   return page({
     title: 'Pricing · QRNetworking.com by Gershon.AI',
     bodyClass: 'home',
-    head: `<meta name="description" content="QRNetworking pricing per event: free up to 25 participants, $99 up to 100, $249 up to 300, $599 up to 1,000.">
+    head: `<meta name="description" content="QRNetworking pricing per event: free up to 25 participants, $99 up to 100, $249 up to 300, $599 up to 1,000. Individuals: 20 contacts free, then packs from $25.">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>${HOME_CSS}${PRICING_CSS}</style>`,
     body,
@@ -91,7 +100,7 @@ ${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" hre
 
 const PRICING_CSS = `
 .gh.sm{padding-bottom:56px}.ghero.one{grid-template-columns:minmax(0,1fr);padding-top:40px}
-.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.pgrid.three{grid-template-columns:repeat(3,minmax(0,1fr));margin:28px 0 18px}.gh2{font-family:Fraunces,Georgia,serif;font-size:36px;font-weight:500;margin:6px 0 10px}
 .pc{background:#fff;border:1px solid #E7E4DA;border-radius:18px;padding:28px 24px;display:flex;flex-direction:column;position:relative}
 .pc.pop{border:2px solid #FE1B04;box-shadow:0 18px 50px rgba(254,27,4,.12)}
 .pc .tag{position:absolute;top:-12px;left:24px;background:#FE1B04;color:#fff;font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px}

@@ -4,6 +4,7 @@ import { homePage, pricingPage, privacyPage, termsPage, cardPage, notFound, FAVI
 import { sessionUser, handleLogin, signOut, startLinkedIn, linkedInCallback, origin as originOf } from './auth.js';
 import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
+import { stripeWebhook } from './billing.js';
 import { VERSION } from './ui.js';
 
 const DEMO = { card_token: 'demo', name: 'Alex Morgan', title: 'VP Partnerships', company: 'Northwind', linkedin_url: '', event_name: 'Sample badge' };
@@ -32,6 +33,8 @@ export async function handle(req, env, ctx) {
   if (p === '/robots.txt') return new Response('User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /c/\n', { headers: { 'content-type': 'text/plain' } });
   if (p === '/health') return json({ ok: true, version: VERSION });
 
+  if (p === '/stripe/webhook' && req.method === 'POST') return stripeWebhook(req, env);
+
   if (p === '/login') return user && req.method === 'GET' ? redirect('/app') : handleLogin(req, env, url);
   if (p === '/logout') return signOut(url);
   if (p === '/auth/linkedin') return startLinkedIn(req, env, url);
@@ -52,6 +55,7 @@ export async function handle(req, env, ctx) {
       if (!user) return redirect('/login?next=' + encodeURIComponent('/c/' + token));
       if (token === 'demo') return redirect('/c/demo');
       const id = await saveCardAsContact(env, user, c);
+      if (id === 'LIMIT') return redirect('/app/plan?e=' + encodeURIComponent('You used your included contacts. Get a pack or a Show Pass to keep saving. Badges from QRNetworking events stay free.'));
       return redirect(id ? `/app/contacts/${id}?m=${encodeURIComponent('Saved ' + (c.name || 'contact') + '.')}` : '/app/profile');
     }
     let saved = false;

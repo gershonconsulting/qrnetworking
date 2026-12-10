@@ -4,6 +4,7 @@ import { appPage, avatar, flash, modeSwitch } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { sessionCookie, newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
+import { canSave, countSave, counts, usageLine, planPage, buy } from './billing.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
 const go = (path, m, e) => redirect(path + (m ? (path.includes('?') ? '&' : '?') + 'm=' + encodeURIComponent(m) : '') + (e ? (path.includes('?') || m ? '&' : '?') + 'e=' + encodeURIComponent(e) : ''));
@@ -22,9 +23,11 @@ export async function saveCardAsContact(env, user, card, evName = '') {
   if (card.card_token === user.card_token) return null;
   const existing = await env.DB.prepare('SELECT id FROM contacts WHERE user_id = ? AND source_token = ?').bind(user.id, card.card_token).first();
   if (existing) return existing.id;
+  if (counts(card) && !canSave(env, user)) return 'LIMIT'; // individual plan used up
   const id = 'k' + randomId(10), t = now();
   await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,'','','',?,?)`).bind(id, user.id, card.event_id || null, card.card_token, card.name || '', card.title || '', card.company || '', card.email || '', card.phone || '', card.linkedin_url || '', t, t).run();
+  if (counts(card)) await countSave(env, user);
   const en = card.event_name || evName;
   if (en) await env.DB.prepare('UPDATE contacts SET event_name = ? WHERE id = ?').bind(clip(en, 120), id).run();
   return id;
@@ -49,7 +52,7 @@ async function home(env, user, url, origin) {
     body: `${flash(url)}${modeSwitch('user')}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Your networking dashboard: scan badges, show your QR card, follow up.</p></div>
 <div class="grid2" style="gap:16px">
   <div class="card stack"><h2>Scan a badge</h2><p class="muted small" style="margin:6px 0 0">Opens your phone camera. Works with QRNetworking badges, vCards and most event badges.</p><a class="btn block" href="/app/scan">Open scanner</a>
-  <div class="spread"><div class="stat"><span class="muted small">Contacts saved</span><b>${c.n}</b></div><a class="btn ghost sm" href="/app/contacts">My contacts</a></div></div>
+  <div class="spread"><div class="stat"><span class="muted small">Contacts saved</span><b>${c.n}</b><span class="small muted">${usageLine(user)} · <a href="/app/plan">My plan</a></span></div><a class="btn ghost sm" href="/app/contacts">My contacts</a></div></div>
   <div class="card stack" style="text-align:center"><h2>My QR card</h2><div class="qr" style="width:200px;margin:8px auto">${qrSvg(cardUrl)}</div>
   <div class="small muted">Let people scan this to get your card${user.linkedin_url ? ' and LinkedIn' : ''}.</div>
   ${user.linkedin_url ? '' : '<div class="notice small">Add your LinkedIn profile in <a href="/app/profile">My card</a> so people can connect with you.</div>'}</div>
@@ -117,17 +120,21 @@ async function handleScan(req, env, user, origin) {
   const evName = clip(f.event, 120);
   const ck = { 'set-cookie': setCookie('qn_ev', encodeURIComponent(evName), { maxAge: evName ? 60 * 60 * 24 * 30 : 0, secure: new URL(req.url).protocol === 'https:' }) };
   const done = (id, m) => redirect('/app/contacts/' + id + '?m=' + encodeURIComponent(m), ck);
+  const limitHit = () => redirect('/app/plan?e=' + encodeURIComponent(`You used your included contacts. Get a pack or a Show Pass to keep scanning. Badges from QRNetworking events stay free.`), ck);
   const p = parseScan(raw, origin);
   if (p.token) {
     const card = await findCard(env, p.token);
     if (!card) return go('/app/scan', '', 'This QRNetworking badge does not exist anymore.');
     if (card.card_token === user.card_token) return go('/app/scan', '', 'That is your own card.');
     const id = await saveCardAsContact(env, user, card, evName);
+    if (id === 'LIMIT') return limitHit();
     return done(id, `Saved ${card.name || 'contact'}.`);
   }
+  if (!canSave(env, user)) return limitHit();
   const id = 'k' + randomId(10), t = now();
   await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at)
     VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, evName, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t).run();
+  await countSave(env, user);
   return done(id, p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.');
 }
 
@@ -558,6 +565,8 @@ export async function appRoutes(req, env, url, user, origin) {
   let r;
   if (p === '/app' || p === '/app/') return html(await home(env, user, url, origin));
   if (p === '/app/colors') return json(await colorsFromWebsite(url.searchParams.get('url') || ''));
+  if (p === '/app/plan') return html(planPage(env, user, url));
+  if (p === '/app/plan/buy' && m === 'POST') return buy(req, env, user, origin);
   if (p === '/app/manage') return html(await managerDashboard(env, user, url));
   if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(scanPage(user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
   if (p === '/app/contacts') return html(await contactsPage(env, user, url));
