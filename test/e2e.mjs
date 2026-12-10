@@ -56,6 +56,8 @@ r = await owner(`/app/events/${eventId}/badges`); ok(r.status === 200 && (r.text
 r = await owner(`/app/events/${eventId}`); ok(r.text.includes('Hosted by <b>Northwind Inc.</b>') && r.text.includes('contact Nora North') && r.text.includes('>northwind.test</a>') && r.text.includes('https://linkedin.com/company/northwind'), 'host company, contact, domain, LinkedIn page shown');
 r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test Expo 2027', host_company: 'Northwind Inc.', host_linkedin: 'https://example.com/x' } }); ok(r.loc.includes('LinkedIn'), 'non-LinkedIn company page refused');
 r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test Expo 2027', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_website: 'northwind.test' } }); ok(r.loc.includes('saved'), 'event details edited');
+r = await owner('/app/manage'); ok(r.status === 200 && r.text.includes('Event manager dashboard') && r.text.includes('Test Expo 2027') && r.text.includes('Badge scans'), 'event manager dashboard');
+r = await owner('/app'); ok(r.text.includes('As a user') && r.text.includes('As event manager'), 'user dashboard with mode switch');
 r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('text/csv') && r.text.includes('Badge link'), 'attendees CSV');
 
 console.log('staff');
@@ -81,6 +83,7 @@ r = await member('/app'); ok(r.status === 200, 'member home after password');
 r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia Member', title: 'Head of Buying', company: 'Acme', linkedin_url: 'miamember' } }); ok(r.loc.includes('Card%20saved'), 'card saved');
 r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia', linkedin_url: 'https://example.com/x' } }); ok(r.loc.includes('LinkedIn%20URL'), 'bad LinkedIn URL refused');
 r = await member('/app/events'); ok(r.status === 200 && !r.text.includes('Test Expo 2027'), 'member opens own events, not others');
+r = await member('/app/manage'); ok(r.status === 200 && !r.text.includes('Test Expo 2027') && r.text.includes('No events yet'), 'member manager dashboard shows only own events');
 r = await member(`/app/events/${eventId}`); ok(r.status === 403, 'member cannot open another organizer event');
 r = await member(`/app/badge/${tokens[0]}`); ok(r.status === 403, 'member cannot print another organizer badge');
 r = await member('/app/events', { method: 'POST', form: { name: 'Mia Meetup' } });

@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -58,6 +58,10 @@ td{font-size:14px;padding:11px 12px;border-bottom:1px solid var(--line2);vertica
 .nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#C9D1DD;text-decoration:none;font-size:14px}
 .nav:hover{background:#1A2638;color:#fff}.nav.on{background:#22314A;color:#fff}
 .navhead{color:#8B96A8;font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:14px 12px 4px}
+.modes{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;margin-bottom:18px}
+.modes a{padding:7px 16px;border-radius:999px;font-size:14px;color:var(--text2);text-decoration:none;font-weight:500}.modes a.on{background:var(--ink);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+@media (max-width:860px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .foot{margin-top:auto;padding:12px;border-top:1px solid #22314A;color:#8B96A8;font-size:12px}
 .foot a{color:#C9D1DD}
 .main{padding:32px 36px;max-width:1100px;width:100%}
@@ -110,16 +114,21 @@ const ICONS = {
   people: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M17 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6"/></svg>',
   card: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M15 10h3M15 13h3"/></svg>',
   event: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
+  dash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
   admin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg>',
 };
 
+export function modeSwitch(mode) {
+  return `<div class="modes"><a href="/app"${mode === 'user' ? ' class="on"' : ''}>As a user</a><a href="/app/manage"${mode === 'manager' ? ' class="on"' : ''}>As event manager</a></div>`;
+}
+
 export function appPage({ title, user, active = '', body, head = '' }) {
   const n = (href, key, label) => `<a class="nav${active === key ? ' on' : ''}" href="${href}">${ICONS[key]}<span>${label}</span></a>`;
-  const admin = `<div class="navhead">Organize</div>${n('/app/events', 'event', 'My events')}${user.role === 'admin' ? n('/app/admin', 'admin', 'Users') : ''}`;
+  const mgr = `<div class="navhead">As event manager</div>${n('/app/manage', 'dash', 'Dashboard')}${n('/app/events', 'event', 'My events')}${user.role === 'admin' ? n('/app/admin', 'admin', 'Users') : ''}`;
   return page({
     title: title + ' · QRNetworking', head,
     body: `<div class="shell"><aside class="side noprint">${brand('/app')}
-${n('/app', 'home', 'Home')}${n('/app/scan', 'scan', 'Scan a badge')}${n('/app/contacts', 'people', 'My contacts')}${n('/app/profile', 'card', 'My card')}${admin}
+<div class="navhead">As a user</div>${n('/app', 'home', 'Dashboard')}${n('/app/scan', 'scan', 'Scan a badge')}${n('/app/contacts', 'people', 'My contacts')}${n('/app/profile', 'card', 'My card')}${mgr}
 <div class="foot"><div>${esc(user.name || user.email || 'Signed in')}</div><div style="margin-top:6px"><a href="/logout">Sign out</a> · v${VERSION}</div></div></aside>
 <main class="main">${body}</main></div>`,
   });

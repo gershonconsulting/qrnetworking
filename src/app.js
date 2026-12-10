@@ -1,6 +1,6 @@
 // Signed-in app: home, scanner, contacts, my card, events & badges (any signed-in organizer, own events), users (admin).
 import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, normLinkedIn, normUrl, isEmail, slugify, hashPassword, checkPassword, tempPassword } from './lib.js';
-import { appPage, avatar, flash } from './ui.js';
+import { appPage, avatar, flash, modeSwitch } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { sessionCookie, newUser, LI_ICON } from './auth.js';
 
@@ -44,7 +44,7 @@ async function home(env, user, url, origin) {
   const evCount = await env.DB.prepare('SELECT COUNT(*) AS n FROM events WHERE created_by = ?').bind(user.id).first();
   return appPage({
     title: 'Home', user, active: 'home',
-    body: `${flash(url)}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Scan a badge to save a contact, or show your own QR code.</p></div>
+    body: `${flash(url)}${modeSwitch('user')}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Your networking dashboard: scan badges, show your QR card, follow up.</p></div>
 <div class="grid2" style="gap:16px">
   <div class="card stack"><h2>Scan a badge</h2><p class="muted small" style="margin:6px 0 0">Opens your phone camera. Works with QRNetworking badges, vCards and most event badges.</p><a class="btn block" href="/app/scan">Open scanner</a>
   <div class="spread"><div class="stat"><span class="muted small">Contacts saved</span><b>${c.n}</b></div><a class="btn ghost sm" href="/app/contacts">My contacts</a></div></div>
@@ -52,7 +52,7 @@ async function home(env, user, url, origin) {
   <div class="small muted">Let people scan this to get your card${user.linkedin_url ? ' and LinkedIn' : ''}.</div>
   ${user.linkedin_url ? '' : '<div class="notice small">Add your LinkedIn profile in <a href="/app/profile">My card</a> so people can connect with you.</div>'}</div>
 </div>
-${evCount.n ? '' : `<div class="card spread" style="margin-top:16px"><div><h2>Running an event?</h2><p class="muted small" style="margin:6px 0 0">Create your event, upload your participants and print their QR badges.</p></div><a class="btn" href="/app/events">Create your event</a></div>`}
+${evCount.n ? '' : `<div class="card spread" style="margin-top:16px"><div><h2>Running an event?</h2><p class="muted small" style="margin:6px 0 0">Create your event, upload your participants and print their QR badges.</p></div><a class="btn" href="/app/manage">Event manager dashboard</a></div>`}
 ${recent.length ? `<h2 style="margin:28px 0 12px">Recent contacts</h2>${contactTable(recent)}` : ''}`,
   });
 }
@@ -240,6 +240,38 @@ async function updateProfile(req, env, user, url) {
   await env.DB.prepare('UPDATE users SET name = ?, title = ?, company = ?, phone = ?, linkedin_url = ? WHERE id = ?')
     .bind(clip(f.name), clip(f.title), clip(f.company), clip(f.phone, 60), li, user.id).run();
   return go('/app/profile', 'Card saved.');
+}
+
+// ---------------- event manager dashboard ----------------
+async function managerDashboard(env, user, url) {
+  const all = seesAll(user);
+  const where = all ? '' : 'WHERE e.created_by = ?1';
+  const bind = all ? [] : [user.id];
+  const evs = (await env.DB.prepare(`SELECT e.*,
+      (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id) AS n,
+      (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id AND a.category = 'Attendee') AS n_att,
+      (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id AND a.category = 'Exhibitor') AS n_exh,
+      (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id AND a.category = 'Sponsor') AS n_spo,
+      (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id AND a.category = 'Staff') AS n_sta,
+      (SELECT COUNT(*) FROM contacts k JOIN attendees a ON a.card_token = k.source_token WHERE a.event_id = e.id) AS scans,
+      (SELECT COUNT(DISTINCT k.user_id) FROM contacts k JOIN attendees a ON a.card_token = k.source_token WHERE a.event_id = e.id) AS scanners
+    FROM events e ${where} ORDER BY e.starts_on DESC, e.created_at DESC`).bind(...bind).all()).results;
+  const sum = k => evs.reduce((t, e) => t + (e[k] || 0), 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = evs.filter(e => (e.ends_on || e.starts_on || '') >= today).length;
+  const tile = (label, v) => `<div class="card stat"><span class="muted small">${label}</span><b>${v}</b></div>`;
+  return appPage({
+    title: 'Event manager', user, active: 'dash',
+    body: `${flash(url)}${modeSwitch('manager')}<div class="head spread"><div><h1>Event manager dashboard</h1><p class="sub">${all ? 'All events on QRNetworking' : 'The events you run'}: participants, badges and how much they network.</p></div><a class="btn" href="/app/events">Create an event</a></div>
+<div class="tiles">${tile('Events', evs.length)}${tile('Upcoming', upcoming)}${tile('Participants', sum('n'))}${tile('Badge scans', sum('scans'))}</div>
+${evs.length ? `<div class="tablewrap"><table><thead><tr><th>Event</th><th>Dates</th><th>Participants</th><th>Attendee · Exhibitor · Sponsor · Staff</th><th>Scans</th><th></th></tr></thead><tbody>${evs.map(e => `<tr>
+<td><a href="/app/events/${esc(e.id)}"><b>${esc(e.name)}</b></a><div class="small muted">${esc(e.host_company || e.host_domain || e.venue || '')}</div></td>
+<td class="small">${esc([e.starts_on, e.ends_on].filter(Boolean).join(' → '))}</td>
+<td class="mono">${e.n}</td><td class="mono small">${e.n_att} · ${e.n_exh} · ${e.n_spo} · ${e.n_sta}</td>
+<td class="mono">${e.scans}<div class="small muted" style="font-family:inherit">${e.scanners} people</div></td>
+<td style="white-space:nowrap"><a class="small" href="/app/events/${esc(e.id)}">Manage</a>${e.n ? ` · <a class="small" href="/app/events/${esc(e.id)}/badges" target="_blank">Badges</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+  : '<div class="card"><h2>No events yet</h2><p class="muted small" style="margin:6px 0 14px">Create your event, upload your participants and print their QR badges.</p><a class="btn" href="/app/events">Create your event</a></div>'}`,
+  });
 }
 
 // ---------------- events & badges (any signed-in user runs their own events; admins see all) ----------------
@@ -503,6 +535,7 @@ export async function appRoutes(req, env, url, user, origin) {
   const admin = user.role === 'admin';
   let r;
   if (p === '/app' || p === '/app/') return html(await home(env, user, url, origin));
+  if (p === '/app/manage') return html(await managerDashboard(env, user, url));
   if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(scanPage(user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
   if (p === '/app/contacts') return html(await contactsPage(env, user, url));
   if (p === '/app/contacts.csv') return exportContacts(env, user, 'csv');
