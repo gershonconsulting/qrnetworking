@@ -22,7 +22,7 @@ const owner = agent(), member = agent(), anon = agent();
 let r;
 
 console.log('public pages');
-r = await anon('/'); ok(r.status === 200 && r.text.includes('QRNetworking <b>by Gershon.AI</b>') && r.text.includes('<svg'), 'homepage with brand and QR');
+r = await anon('/'); ok(r.status === 200 && r.text.includes('<b>QRNetworking</b>') && r.text.includes('by Gershon.AI') && r.text.includes('Upload your participants'), 'homepage with brand and QR');
 r = await anon('/privacy'); ok(r.status === 200 && r.text.includes('Privacy Policy'), 'privacy page');
 r = await anon('/PrivacyPolicy'); ok(r.status === 301 && r.loc === '/privacy', '/PrivacyPolicy redirects');
 r = await anon('/terms'); ok(r.status === 200, 'terms page');

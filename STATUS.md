@@ -1,11 +1,11 @@
 # QRNetworking.com — STATUS (updated 2026-12-10)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.1.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.2.0
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001+0002 applied). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
-- ✅ Homepage "QRNetworking.com by Gershon.AI" (events.gershon.ai look), privacy policy, terms
+- ✅ Homepage redesigned in the gershon.ai style (v1.2.0: navy hero, serif headline, bigger logo, LinkedIn-first CTA), privacy policy, terms
 - ✅ Sign-in: email + password, built-in owner (APP_PASSWORD), Sign in with LinkedIn (OIDC, client 786zlf9s8q5jt6)
 - ✅ Personal QR card per user; badge scan page with Connect on LinkedIn / vCard / save
 - ✅ Scanner in the phone browser; contacts with notes, search, follow-up email, CSV + vCard export

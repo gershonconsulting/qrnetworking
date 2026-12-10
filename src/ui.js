@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -53,7 +53,7 @@ td{font-size:14px;padding:11px 12px;border-bottom:1px solid var(--line2);vertica
 /* app shell */
 .shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
 .side{background:var(--ink);color:#fff;padding:20px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
-.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 22px;color:#fff;font-weight:600;font-size:15px;text-decoration:none}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 10px 22px;color:#fff;font-weight:600;font-size:17px;text-decoration:none}
 .brand b{color:#FE1B04;font-weight:600}
 .nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#C9D1DD;text-decoration:none;font-size:14px}
 .nav:hover{background:#1A2638;color:#fff}.nav.on{background:#22314A;color:#fff}
@@ -90,7 +90,7 @@ export function page({ title, body, head = '', bodyClass = '' }) {
 }
 
 export function brand(href = '/') {
-  return `<a class="brand" href="${href}">${LOGO}<span>QRNetworking <b>by Gershon.AI</b></span></a>`;
+  return `<a class="brand" href="${href}">${LOGO.replace('width="28" height="28"', 'width="38" height="38"')}<span>QRNetworking <b>by Gershon.AI</b></span></a>`;
 }
 
 export function publicPage({ title, body, head = '', user }) {

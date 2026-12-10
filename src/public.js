@@ -1,70 +1,109 @@
 // Public pages: homepage, privacy, terms, and the card page a badge QR opens.
 import { esc, html } from './lib.js';
-import { publicPage, avatar, LOGO } from './ui.js';
+import { publicPage, page, avatar, LOGO } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
 import { LI_ICON } from './auth.js';
 
+// Homepage in the gershon.ai style: night-navy hero with a network of nodes, serif headline, warm horizon, cream body.
 export function homePage(user, origin) {
   const demo = qrSvg(origin + '/c/demo', { margin: 1 });
-  const feat = (t, d) => `<div class="card"><h2>${t}</h2><p class="muted small" style="margin:8px 0 0;line-height:1.55">${d}</p></div>`;
-  return publicPage({
+  const big = LOGO.replace('width="28" height="28"', 'width="46" height="46"');
+  const step = (n, t, d, tag) => `<div class="gc"><span class="gn">${n}</span><h3>${t}</h3><p>${d}</p><span class="gt">${tag}</span></div>`;
+  const cta = user
+    ? '<a class="gb" href="/app/events">Create your event</a><a class="gb2" href="/app">Open the app →</a>'
+    : `<a class="gb" href="/auth/linkedin?next=%2Fapp%2Fevents">${LI_ICON} Sign in with LinkedIn</a><a class="gb2" href="/login">Sign in with email →</a>`;
+  const body = `<div class="gh">
+<svg class="net" viewBox="0 0 1400 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#ffffff" stroke-opacity=".14" fill="none"><path d="M120 170L560 300 780 190 1090 320 1330 210"/><path d="M560 300L700 470 1090 320"/><path d="M780 190L930 90 1330 210"/><path d="M120 170L330 60 780 190"/></g><g fill="#FE4A2E"><circle cx="120" cy="170" r="4"/><circle cx="560" cy="300" r="5"/><circle cx="780" cy="190" r="4"/><circle cx="1090" cy="320" r="6"/><circle cx="1330" cy="210" r="4"/><circle cx="700" cy="470" r="4"/><circle cx="930" cy="90" r="5"/><circle cx="330" cy="60" r="3"/></g></svg>
+<nav class="gnav"><a class="gbrand" href="/">${big}<span><b>QRNetworking</b><i>.com</i><small>by Gershon.AI</small></span></a>
+<div class="glinks"><a href="#how">How it works</a><a href="#features">Features</a><a href="/privacy">Privacy</a><a href="https://gershon.ai">Gershon.AI</a></div>
+${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" href="/login">Sign in</a>'}</nav>
+<div class="ghero"><div>
+<div class="gpills"><span class="on">Any event</span><span>LinkedIn connect</span><span>QR badges</span></div>
+<div class="geye">Event networking · by Gershon.AI</div>
+<h1>Every badge becomes<br>a <em>connection.</em></h1>
+<p class="glead">Trade show, conference, meetup or gala. Sign in with LinkedIn, create your event, upload your participants and print a QR badge for each. One scan saves the contact and opens their LinkedIn.</p>
+<div class="gctas">${cta}</div></div>
+<div class="gbadge" aria-label="Sample badge"><div class="bt"><span>Your Event 2027</span><span class="by">QRNetworking</span></div>
+<div class="bb"><div class="nm">Alex Morgan</div><div class="ti">VP Partnerships · Northwind</div><div class="qr">${demo}</div><div class="hint">Scan to connect</div></div><div class="cat">EXHIBITOR</div></div>
+</div>
+<div class="gterm"><div><span class="dot">●</span> WHAT A SCAN DOES</div><div>saves the contact to your list</div><div>opens their LinkedIn profile</div><div>drafts your follow-up email</div></div>
+<div class="sky"></div></div>
+<main class="gbody">
+<section id="how"><div class="geye r">How it works</div><h2>Your event, ready in three steps.</h2>
+<p class="gsub">No app to install. Organizers and attendees use it from any phone or laptop browser.</p>
+<div class="ggrid">${step('01', 'Sign in with LinkedIn', 'Your account and your personal QR card are ready in one click. No password to remember.', 'LinkedIn')}
+${step('02', 'Create your event', 'Name, dates, venue and badge colour. Any kind of event, as many as you run.', 'Events')}
+${step('03', 'Upload your participants', 'A CSV from Excel or your registration tool. Categories: Attendee, Exhibitor, Sponsor, Staff.', 'CSV · Excel')}</div></section>
+<section id="features"><div class="geye r">Then the networking starts</div><h2>Print, scan, connect, follow up.</h2>
+<div class="ggrid">${step('04', 'Print the badges', 'Name, company, category and a personal QR code, 4×3 inch, six per letter page.', 'Badges')}
+${step('05', 'Scan and connect', 'Scan any badge with the phone camera. Our badges, vCards and most trade-show QR codes are read.', 'Scanner')}
+${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every contact as CSV or vCards for your CRM. Your contacts stay private.', 'CSV · vCard')}</div></section>
+<section class="gband"><div><div class="geye r">Running an event soon?</div><h2>Put QRNetworking on every badge.</h2><p>Start on your own in minutes, or let the Gershon.AI team in New York set it up for your trade show or conference.</p></div>
+<div class="gbc">${user ? '<a class="gb" href="/app/events">Create your event</a>' : `<a class="gb" href="/auth/linkedin?next=%2Fapp%2Fevents">${LI_ICON} Start with LinkedIn</a>`}<a class="gb2" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI →</a></div></section>
+</main>
+<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a></footer>`;
+  return page({
     title: 'QRNetworking.com by Gershon.AI · Event networking with QR badges',
-    user,
-    head: `<meta name="description" content="Event networking with QR badges: print badges, scan attendees, connect on LinkedIn and export every contact.">
-<style>
-.hero{display:grid;grid-template-columns:1.2fr .8fr;gap:48px;align-items:center;padding:56px 0 40px}
-.hero h1{font-size:52px;line-height:1.05;letter-spacing:-.02em}
-.hero h1 em{font-style:normal;color:var(--accent)}
-.lead{font-size:18px;line-height:1.55;color:var(--text2);margin:18px 0 26px;max-width:560px}
-.badge{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 60px rgba(14,23,38,.12);overflow:hidden;max-width:320px;margin-left:auto}
-.badge .bt{background:var(--ink);color:#fff;padding:14px 18px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
-.badge .bt b{color:#FE1B04}
-.badge .bb{padding:20px 22px;text-align:center}
-.badge .nm{font-size:22px;font-weight:600;margin-top:6px}
-.badge .qr{width:170px;margin:16px auto 6px}
-.badge .cat{background:var(--accent);color:#fff;text-align:center;padding:10px;font-weight:600;letter-spacing:.08em;font-size:13px}
-.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:8px}
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.step b{font-family:'Geist Mono',monospace;color:var(--accent);font-size:13px}
-.band{background:var(--ink);color:#fff;border-radius:20px;padding:36px;margin-top:48px;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
-.band p{color:#C9D1DD;margin:8px 0 0}
-.sec{margin-top:56px}.sec>h2{font-size:24px;margin-bottom:18px}
-@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr);padding:28px 0}.hero h1{font-size:36px}.badge{margin:0 auto}.features,.steps{grid-template-columns:minmax(0,1fr)}}
-</style>`,
-    body: `<div class="wrap">
-<section class="hero">
-  <div>
-    <span class="pill red">Event networking · by Gershon.AI</span>
-    <h1 style="margin-top:16px">Every badge becomes a <em>connection</em>.</h1>
-    <p class="lead">For any event: trade show, conference, meetup or gala. Sign in with LinkedIn, create your event, upload your participants and print a QR badge for each. One scan saves the contact, opens their LinkedIn and keeps your follow-ups in one list you can export.</p>
-    <div class="row">${user ? '<a class="btn" href="/app">Open the app</a><a class="btn ghost" href="/app/events">Create your event</a>' : '<a class="btn li" href="/auth/linkedin?next=%2Fapp%2Fevents">Sign in with LinkedIn</a><a class="btn ghost" href="/login">Sign in with email</a>'}</div>
-  </div>
-  <div class="badge" aria-label="Sample badge">
-    <div class="bt"><span>QRNetworking <b>by Gershon.AI</b></span><span>2026</span></div>
-    <div class="bb"><div class="muted small">Your Event</div><div class="nm">Alex Morgan</div><div class="muted">VP Partnerships · Northwind</div><div class="qr">${demo}</div><div class="muted small">Scan to connect</div></div>
-    <div class="cat">ATTENDEE</div>
-  </div>
-</section>
-
-<section class="features">
-  ${feat('QR badges in minutes', 'Create your event, upload your participant list and print badges: Attendee, Exhibitor, Sponsor or Staff, each with a personal QR code.')}
-  ${feat('Scan and connect', 'Scan any badge from your phone browser. No app to install. Our badges, vCards and most trade-show QR codes are read.')}
-  ${feat('LinkedIn connect', 'Sign in with LinkedIn, put your profile on your card and open anyone’s LinkedIn profile straight from their badge.')}
-  ${feat('Your contacts, exported', 'Add notes, send a follow-up email, and download everything as CSV or vCards for your CRM.')}
-  ${feat('Any event, self-serve', 'Any organizer signs in with LinkedIn and runs their own events. Admins can also create users and reset access.')}
-  ${feat('Private by design', 'Your scanned contacts are yours only. We never sell data. <a href="/privacy">Read the privacy policy</a>.')}
-</section>
-
-<section class="sec"><h2>How it works</h2><div class="steps">
-  <div class="card step"><b>01</b><h2 style="margin-top:6px">Sign in with LinkedIn</h2><p class="muted small">Your account and card are ready in one click. No password to remember.</p></div>
-  <div class="card step"><b>02</b><h2 style="margin-top:6px">Create your event</h2><p class="muted small">Name, dates, venue and badge colour. Any kind of event.</p></div>
-  <div class="card step"><b>03</b><h2 style="margin-top:6px">Upload your participants</h2><p class="muted small">A CSV from Excel or your registration tool, then print the badges for standard 4×3 inch holders. Attendees scan each other and connect on LinkedIn.</p></div>
-</div></section>
-
-<section class="band"><div><h2 style="font-size:24px">Running an event soon?</h2><p>Gershon.AI sets up QRNetworking for your trade show, conference or meetup.</p></div><a class="btn" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI</a></section>
-</div>`,
+    bodyClass: 'home',
+    head: `<meta name="description" content="Event networking for any event: sign in with LinkedIn, create your event, upload participants, print QR badges, scan and connect.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>${HOME_CSS}</style>`,
+    body,
   });
 }
+
+const HOME_CSS = `
+body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#141821}
+.home a{text-decoration:none}
+.gh{position:relative;overflow:hidden;color:#fff;background:linear-gradient(180deg,#0B1020 0%,#151B3A 52%,#3A2236 78%,#B24A2A 100%);padding:0 0 70px}
+.net{position:absolute;inset:0;width:100%;height:100%}
+.sky{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,rgba(11,16,32,0),rgba(11,16,32,.55));pointer-events:none}
+.gnav,.ghero,.gterm{position:relative;z-index:1}
+.gnav{max-width:1160px;margin:0 auto;padding:22px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.gbrand{display:flex;align-items:center;gap:12px;color:#fff}
+.gbrand span{display:grid;grid-template-columns:auto auto;align-items:baseline;line-height:1}
+.gbrand b{font-size:26px;font-weight:600;letter-spacing:-.02em}.gbrand i{font-style:normal;color:#FE4A2E;font-size:18px;font-weight:600}
+.gbrand small{grid-column:1/3;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#E9C46A;margin-top:6px}
+.glinks{display:flex;gap:28px;font-size:14px}.glinks a{color:#E6E8EF}.glinks a:hover{color:#fff}
+.gb{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:999px;background:#FE1B04;color:#fff!important;font-weight:600;font-size:15px;box-shadow:0 8px 28px rgba(254,27,4,.38);white-space:nowrap}
+.gb:hover{background:#E01500}.gb.sm{height:40px;padding:0 18px;font-size:14px}
+.gb2{display:inline-flex;align-items:center;height:46px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.45);color:#fff!important;font-weight:500;font-size:15px;white-space:nowrap}
+.gb2:hover{background:rgba(255,255,255,.08)}
+.ghero{max-width:1160px;margin:0 auto;padding:56px 28px 24px;display:grid;grid-template-columns:1.35fr .65fr;gap:48px;align-items:center}
+.gpills{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.gpills span{padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.45);font-size:14px}.gpills .on{background:#FE1B04;border-color:#FE1B04}
+.geye{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#E9C46A;margin-bottom:14px}
+.geye.r{color:#FE1B04}
+.gh h1{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:74px;line-height:1.02;letter-spacing:-.02em;margin:0}
+.gh h1 em{color:#FF5A3C;font-style:italic}
+.glead{font-size:18px;line-height:1.6;color:#D9DCE6;max-width:600px;margin:24px 0 30px}
+.gctas{display:flex;gap:14px;flex-wrap:wrap}
+.gbadge{background:#fff;color:#141821;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);max-width:300px;justify-self:end;transform:rotate(2deg)}
+.gbadge .bt{background:#0B1020;color:#fff;padding:12px 16px;font-size:13px;display:flex;justify-content:space-between}.gbadge .by{color:#FE4A2E;font-size:11px;align-self:center}
+.gbadge .bb{padding:18px 20px;text-align:center}.gbadge .nm{font-family:Fraunces,Georgia,serif;font-size:26px;font-weight:500}.gbadge .ti{font-size:13px;color:#556070;margin-top:4px}
+.gbadge .qr{width:160px;margin:14px auto 4px}.gbadge .qr svg{display:block;width:100%;height:auto}.gbadge .hint{font-size:11px;color:#556070}
+.gbadge .cat{background:#FE1B04;color:#fff;text-align:center;padding:9px;font-weight:600;letter-spacing:.14em;font-size:13px}
+.gterm{max-width:1160px;margin:10px auto 0;padding:0 28px;display:flex;justify-content:flex-end}
+.gterm{font-family:'JetBrains Mono',monospace;font-size:12px;color:#E6E8EF}
+.gterm{flex-direction:column;align-items:flex-end}.gterm>div{background:rgba(11,16,32,.72);padding:3px 14px;width:290px}.gterm>div:first-child{border-radius:10px 10px 0 0;padding-top:10px}.gterm>div:last-child{border-radius:0 0 10px 10px;padding-bottom:10px}
+.gterm .dot{color:#3BD18A}
+.gbody{max-width:1160px;margin:0 auto;padding:0 28px}
+.gbody section{padding-top:84px}
+.gbody h2{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:44px;line-height:1.1;letter-spacing:-.01em;margin:0;max-width:760px}
+.gsub{font-size:17px;color:#3B4252;line-height:1.6;margin:14px 0 0;max-width:640px}
+.ggrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:34px}
+.gc{background:#fff;border:1px solid #E7E4DA;border-radius:16px;padding:26px}
+.gn{font-family:'JetBrains Mono',monospace;color:#FE1B04;font-size:13px}
+.gc h3{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:23px;margin:14px 0 8px}
+.gc p{margin:0 0 16px;color:#3B4252;font-size:15px;line-height:1.55}
+.gt{font-family:'JetBrains Mono',monospace;font-size:11px;border:1px solid #DDD9CC;border-radius:999px;padding:4px 10px;color:#3B4252}
+.gband{margin-top:96px;background:#0B1020;color:#fff;border-radius:22px;padding:52px 48px!important;display:grid;grid-template-columns:1.3fr .7fr;gap:36px;align-items:center}
+.gband h2{color:#fff}.gband p{color:#C9CEDB;font-size:16px;line-height:1.6;margin:16px 0 0}
+.gbc{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.gfoot{text-align:center;color:#6B7180;font-size:13px;padding:72px 20px 40px}.gfoot a{color:#6B7180}
+.gb svg,.gb .li{width:18px;height:18px}
+@media (max-width:900px){.glinks{display:none}.ghero{grid-template-columns:minmax(0,1fr);padding-top:30px}.gh h1{font-size:46px}.gbadge{justify-self:center;transform:none}.gterm{display:none}.ggrid{grid-template-columns:minmax(0,1fr)}.gbody h2{font-size:32px}.gband{grid-template-columns:minmax(0,1fr);padding:34px 24px!important}.gbrand b{font-size:21px}}
+`;
 
 export function cardPage({ c, user, origin, saved = false, eventName = '' }) {
   const token = c.card_token;
