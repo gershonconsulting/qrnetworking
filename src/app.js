@@ -286,6 +286,8 @@ async function eventsPage(env, user, url) {
 ${evs.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Event</th><th>Host</th><th>Dates</th><th>Venue</th><th>Attendees</th></tr></thead><tbody>${evs.map(e => `<tr><td><a href="/app/events/${esc(e.id)}"><b>${esc(e.name)}</b></a></td><td class="small">${esc(e.host_company || e.host_domain)}</td><td class="small">${esc([e.starts_on, e.ends_on].filter(Boolean).join(' → '))}</td><td class="small">${esc(e.venue)}</td><td class="mono">${e.n}</td></tr>`).join('')}</tbody></table></div>` : ''}
 <form class="card" method="post" action="/app/events" enctype="multipart/form-data" style="max-width:760px"><h2 style="margin-bottom:14px">New event</h2>
 ${eventFields({})}
+<div class="navhead" style="color:var(--muted);padding:6px 0 10px">Promotional code</div>
+<div class="field" style="max-width:320px"><label class="l" for="pc">Promotional code (optional)</label><input class="inp" id="pc" name="promo_code" autocomplete="off" style="text-transform:uppercase" placeholder="e.g. GERSHONFRIEND"></div>
 <button class="btn" type="submit">Create event</button></form>`,
   });
 }
@@ -344,13 +346,16 @@ async function createEvent(req, env, user) {
   if (r.error) return go('/app/events', '', r.error);
   const lg = await readLogo(f.logo);
   if (lg.error) return go('/app/events', '', lg.error);
+  const code = clip(f.promo_code, 40).toUpperCase().replace(/\s+/g, '');
+  const promo = code ? await env.DB.prepare('SELECT * FROM promo_codes WHERE code = ? AND active = 1').bind(code).first() : null;
+  if (code && !promo) return go('/app/events', '', `The promotional code ${code} is not valid.`);
   const x = r.values, name = x.name;
   let slug = slugify(name);
   if (await env.DB.prepare('SELECT 1 FROM events WHERE slug = ?').bind(slug).first()) slug += '-' + randomId(4);
   const id = 'e' + randomId(10);
-  await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, host_company, host_first_name, host_last_name, host_website, host_domain, host_linkedin, created_by, created_at, badge_format, logo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, slug, name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, user.id, now(), x.badge_format, lg.logo || '').run();
-  return go('/app/events/' + id, 'Event created. Upload your participants below.');
+  await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, host_company, host_first_name, host_last_name, host_website, host_domain, host_linkedin, created_by, created_at, badge_format, logo, promo_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, slug, name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, user.id, now(), x.badge_format, lg.logo || '', promo ? promo.code : '').run();
+  return go('/app/events/' + id, `Event created${promo ? ` with code ${promo.code} (${promo.percent_off >= 100 ? 'free' : promo.percent_off + '% off'})` : ''}. Upload your participants below.`);
 }
 
 const CATS = ['Attendee', 'Exhibitor', 'Sponsor', 'Staff'];
@@ -365,7 +370,7 @@ async function eventPage(env, user, url, e) {
   const f = (name, label, type = 'text', req = false) => `<div class="field"><label class="l" for="a_${name}">${label}</label><input class="inp" id="a_${name}" name="${name}" type="${type}"${req ? ' required' : ''}></div>`;
   return appPage({
     title: e.name, user, active: 'event',
-    body: `${flash(url)}<div class="head spread"><div><div class="small"><a href="/app/events">Events</a></div><h1>${esc(e.name)}</h1><p class="sub">${esc([[e.starts_on, e.ends_on].filter(Boolean).join(' → '), e.venue].filter(Boolean).join(' · '))}</p>
+    body: `${flash(url)}<div class="head spread"><div><div class="small"><a href="/app/events">Events</a></div><h1>${esc(e.name)}</h1>${e.promo_code ? `<span class="pill green" style="margin-top:6px">Code ${esc(e.promo_code)}</span>` : ''}<p class="sub">${esc([[e.starts_on, e.ends_on].filter(Boolean).join(' → '), e.venue].filter(Boolean).join(' · '))}</p>
 ${e.host_company || e.host_domain || e.host_linkedin || e.host_first_name || e.host_last_name ? `<p class="sub">Hosted by <b>${esc(e.host_company || e.host_domain)}</b>${e.host_first_name || e.host_last_name ? ` · contact ${esc([e.host_first_name, e.host_last_name].filter(Boolean).join(' '))}` : ''}${e.host_website ? ` · <a href="${esc(e.host_website)}" target="_blank" rel="noopener">${esc(e.host_domain)}</a>` : ''}${e.host_linkedin ? ` · <a href="${esc(e.host_linkedin)}" target="_blank" rel="noopener">LinkedIn page</a>` : ''}</p>` : ''}</div>
 <div class="row"><a class="btn ghost sm" href="/app/events/${esc(id)}/preview" target="_blank">Preview badge design</a>${rows.length ? `<a class="btn" href="/app/events/${esc(id)}/badges" target="_blank">Print all ${rows.length} badges</a><a class="btn ghost sm" href="/app/events/${esc(id)}/attendees.csv">Attendees CSV</a>` : ''}</div></div>
 ${rows.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Name</th><th>Company</th><th>Category</th><th>LinkedIn</th><th></th></tr></thead><tbody>${rows.map(a => `<tr>
@@ -453,8 +458,35 @@ async function adminPage(env, user, url, created) {
 <div class="grid2"><div class="field"><label class="l" for="ti">Title</label><input class="inp" id="ti" name="title"></div><div class="field"><label class="l" for="co">Company</label><input class="inp" id="co" name="company"></div></div>
 <div class="field"><label class="l" for="ro">Role</label><select class="inp" id="ro" name="role"><option value="member">Member (scan, contacts, own card, own events)</option><option value="staff">Staff (also participants and badges of every event)</option><option value="admin">Admin (also delete events and manage users)</option></select></div>
 <p class="muted small">They get a temporary password${env.RESEND_API_KEY ? ' by email' : ''} and choose their own at first sign-in. They can also sign in with LinkedIn using the same email.</p>
-<button class="btn" type="submit">Create user</button></form>`,
+<button class="btn" type="submit">Create user</button></form>
+${await promoSection(env)}`,
   });
+}
+
+async function promoSection(env) {
+  const codes = (await env.DB.prepare('SELECT p.*, (SELECT COUNT(*) FROM events e WHERE e.promo_code = p.code) AS uses FROM promo_codes p ORDER BY p.created_at').all()).results;
+  return `<h2 style="margin:32px 0 12px">Promotional codes</h2>
+<div class="tablewrap" style="margin-bottom:16px"><table><thead><tr><th>Code</th><th>What it gives</th><th>Events</th><th>Status</th><th></th></tr></thead><tbody>${codes.map(c => `<tr><td class="mono"><b>${esc(c.code)}</b></td><td>${c.percent_off >= 100 ? 'Free' : c.percent_off + '% off'}<div class="small muted">${esc(c.label)}</div></td><td class="mono">${c.uses}</td>
+<td>${c.active ? '<span class="pill green">Active</span>' : '<span class="pill">Off</span>'}</td>
+<td><form method="post" action="/app/admin/promo"><input type="hidden" name="code" value="${esc(c.code)}"><input type="hidden" name="action" value="${c.active ? 'off' : 'on'}"><button class="btn ghost sm">${c.active ? 'Turn off' : 'Turn on'}</button></form></td></tr>`).join('')}</tbody></table></div>
+<form class="card row" method="post" action="/app/admin/promo" style="max-width:760px;align-items:flex-end"><input type="hidden" name="action" value="add">
+<div class="field" style="margin:0;flex:1;min-width:160px"><label class="l" for="pcc">New code</label><input class="inp" id="pcc" name="code" required style="text-transform:uppercase"></div>
+<div class="field" style="margin:0;width:120px"><label class="l" for="pcp">% off</label><input class="inp" id="pcp" name="percent_off" type="number" min="1" max="100" value="100"></div>
+<div class="field" style="margin:0;flex:1;min-width:160px"><label class="l" for="pcl">Note</label><input class="inp" id="pcl" name="label" placeholder="Who it is for"></div>
+<button class="btn" type="submit">Add code</button></form>`;
+}
+
+async function promoAction(req, env) {
+  const f = await form(req);
+  const code = clip(f.code, 40).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (!code) return go('/app/admin', '', 'Enter a code (letters and numbers).');
+  if (f.action === 'add') {
+    const pct = Math.max(1, Math.min(100, parseInt(f.percent_off, 10) || 100));
+    await env.DB.prepare('INSERT INTO promo_codes (code, label, percent_off, active, created_at) VALUES (?,?,?,1,?) ON CONFLICT(code) DO UPDATE SET label = excluded.label, percent_off = excluded.percent_off, active = 1').bind(code, clip(f.label, 120), pct, now()).run();
+    return go('/app/admin', `Code ${code} is active.`);
+  }
+  await env.DB.prepare('UPDATE promo_codes SET active = ? WHERE code = ?').bind(f.action === 'on' ? 1 : 0, code).run();
+  return go('/app/admin', `Code ${code} turned ${f.action === 'on' ? 'on' : 'off'}.`);
 }
 
 async function sendEmail(env, to, subject, text) {
@@ -569,6 +601,7 @@ export async function appRoutes(req, env, url, user, origin) {
   }
   if (!admin) return p.startsWith('/app/admin') ? forbidden() : null;
   if (p === '/app/admin') return html(await adminPage(env, user, url));
+  if (p === '/app/admin/promo' && m === 'POST') return promoAction(req, env);
   if (p === '/app/admin/users' && m === 'POST') return createUser(req, env, user, url, origin);
   if ((mm = p.match(/^\/app\/admin\/users\/(u[a-z0-9]+)$/)) && m === 'POST') return userAction(req, env, user, url, mm[1], origin);
   return null;

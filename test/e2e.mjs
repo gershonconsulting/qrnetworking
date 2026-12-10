@@ -67,6 +67,12 @@ r = await owner(`/app/events/${eventId}/badges`); ok(r.text.includes('class="bdg
 r = await owner(`/app/events/${eventId}/preview`); ok((r.text.match(/class="page"/g) || []).length === 1 && (r.text.match(/class="bdg flabel6"/g) || []).length === 4 && r.text.includes('SPONSOR'), 'badge preview with 4 categories');
 { const fd = new FormData(); fd.append('name', 'Test Expo 2027'); fd.append('badge_format', 'cr80'); fd.append('logo', new Blob(['x'], { type: 'text/html' }), 'x.html');
   r = await owner(`/app/events/${eventId}`, { method: 'POST', multipart: fd }); ok(r.loc.includes('PNG'), 'non-image logo refused'); }
+r = await owner('/app/events', { method: 'POST', form: { name: 'Promo Fest', promo_code: 'nope' } }); ok(r.loc.includes('not%20valid'), 'invalid promotional code refused');
+r = await owner('/app/events', { method: 'POST', form: { name: 'Promo Fest', promo_code: ' gershonfriend ' } }); ok(r.loc.includes('GERSHONFRIEND') && r.loc.includes('free'), 'GERSHONFRIEND makes the event free');
+r = await owner('/app/admin/promo', { method: 'POST', form: { action: 'add', code: 'vip50', percent_off: '50', label: 'test' } }); ok(r.loc.includes('VIP50'), 'admin adds a code');
+r = await owner('/app/admin/promo', { method: 'POST', form: { action: 'off', code: 'VIP50' } });
+r = await owner('/app/events', { method: 'POST', form: { name: 'Promo Fest 2', promo_code: 'VIP50' } }); ok(r.loc.includes('not%20valid'), 'turned-off code refused');
+r = await owner('/app/admin'); ok(r.text.includes('GERSHONFRIEND') && r.text.includes('Promotional codes'), 'codes listed in admin');
 r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('text/csv') && r.text.includes('Badge link'), 'attendees CSV');
 
 console.log('staff');

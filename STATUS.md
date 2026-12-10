@@ -1,7 +1,7 @@
 # QRNetworking.com — STATUS (updated 2026-12-10)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.6.0
-Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0004 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.7.0
+Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0005 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
@@ -16,7 +16,9 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.4.0 (Olivier 2026-12-10 "Access as a User, As Event Manager. Dashboard"): two dashboards with a switch. As a user (/app): card, scanner, contacts. As event manager (/app/manage): events, upcoming, participants, badge scans, per-event category split and scans (own events; staff/admin see all)
 - ✅ v1.5.0 Badge designer per event (src/badges.js): one format for now (Olivier): adhesive labels 4 × 3⅓ in, 6 per letter sheet, Avery 5164/8164 positions (label size to be confirmed by Olivier; Amazon page not reachable from Claude), colour with presets, logo upload (PNG/JPG/WebP/SVG ≤300 KB, stored as data URL), preview page; first name very large, last name, title and company larger
 - ✅ v1.6.0 "Suggest colours from the company website" in badge design (src/colors.js: theme-color meta, brand CSS variables, most used saturated colours from the page + up to 3 stylesheets)
-- ✅ Tests: npm test 9/9, e2e 81/81 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ v1.7.0 Promotional code on New event (optional, validated). GERSHONFRIEND = free. Admin manages codes (add, % off, on/off) under Users
+- ❌ Pricing/payment without a code: not defined yet (waiting on Olivier); events are created either way
+- ✅ Tests: npm test 9/9, e2e 86/86 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
