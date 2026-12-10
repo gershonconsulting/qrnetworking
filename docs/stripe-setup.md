@@ -56,6 +56,8 @@ Turn on **Test mode** (toggle, top right). Do steps 3 to 6 in test mode first. C
 | QRNetworking Contact pack 200 | 200 contacts for individuals, never expire | 69.00 USD, one-off | `qrn_pack_200` |
 | QRNetworking Show Pass | Unlimited contacts for 7 days | 79.00 USD, one-off | `qrn_show_pass` |
 
+If a product or lookup key is missing, the app still charges the right amount with an inline price, but the product names in Stripe reports are nicer with the products. Upgrades (for example Event 100 → Event 300) charge the difference as an inline price.
+
 The lookup keys matter. The app finds the prices by these keys, so prices can change later without code changes. If you can't find the lookup key field, copy each **price ID** (`price_...`) instead. Price IDs are not secret.
 
 Optional, if you want Stripe to collect sales tax: **Settings → Tax**, turn on Stripe Tax and set the tax code of each product to "Software as a service (SaaS), business use". Tell Claude if you do this.

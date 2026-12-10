@@ -4,7 +4,7 @@ import { appPage, avatar, flash, modeSwitch } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { sessionCookie, newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
-import { canSave, countSave, counts, usageLine, planPage, buy } from './billing.js';
+import { canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
 const go = (path, m, e) => redirect(path + (m ? (path.includes('?') ? '&' : '?') + 'm=' + encodeURIComponent(m) : '') + (e ? (path.includes('?') || m ? '&' : '?') + 'e=' + encodeURIComponent(e) : ''));
@@ -362,6 +362,7 @@ async function createEvent(req, env, user) {
   const id = 'e' + randomId(10);
   await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, host_company, host_first_name, host_last_name, host_website, host_domain, host_linkedin, created_by, created_at, badge_format, logo, promo_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id, slug, name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, user.id, now(), x.badge_format, lg.logo || '', promo ? promo.code : '').run();
+  if (promo && promo.percent_off >= 100) await env.DB.prepare("UPDATE events SET plan = 'p1000' WHERE id = ?").bind(id).run();
   return go('/app/events/' + id, `Event created${promo ? ` with code ${promo.code} (${promo.percent_off >= 100 ? 'free' : promo.percent_off + '% off'})` : ''}. Upload your participants below.`);
 }
 
@@ -377,7 +378,7 @@ async function eventPage(env, user, url, e) {
   const f = (name, label, type = 'text', req = false) => `<div class="field"><label class="l" for="a_${name}">${label}</label><input class="inp" id="a_${name}" name="${name}" type="${type}"${req ? ' required' : ''}></div>`;
   return appPage({
     title: e.name, user, active: 'event',
-    body: `${flash(url)}<div class="head spread"><div><div class="small"><a href="/app/events">Events</a></div><h1>${esc(e.name)}</h1>${e.promo_code ? `<span class="pill green" style="margin-top:6px">Code ${esc(e.promo_code)}</span>` : ''}<p class="sub">${esc([[e.starts_on, e.ends_on].filter(Boolean).join(' → '), e.venue].filter(Boolean).join(' · '))}</p>
+    body: `${flash(url)}<div class="head spread"><div><div class="small"><a href="/app/events">Events</a></div><h1>${esc(e.name)}</h1><div class="row" style="gap:6px;margin-top:6px"><a class="pill" href="/app/events/${esc(id)}/plan">${tierOf(e).name} plan · ${rows.length} of ${tierOf(e).max.toLocaleString('en-US')} participants</a>${e.promo_code ? `<span class="pill green">Code ${esc(e.promo_code)}</span>` : ''}</div><p class="sub">${esc([[e.starts_on, e.ends_on].filter(Boolean).join(' → '), e.venue].filter(Boolean).join(' · '))}</p>
 ${e.host_company || e.host_domain || e.host_linkedin || e.host_first_name || e.host_last_name ? `<p class="sub">Hosted by <b>${esc(e.host_company || e.host_domain)}</b>${e.host_first_name || e.host_last_name ? ` · contact ${esc([e.host_first_name, e.host_last_name].filter(Boolean).join(' '))}` : ''}${e.host_website ? ` · <a href="${esc(e.host_website)}" target="_blank" rel="noopener">${esc(e.host_domain)}</a>` : ''}${e.host_linkedin ? ` · <a href="${esc(e.host_linkedin)}" target="_blank" rel="noopener">LinkedIn page</a>` : ''}</p>` : ''}</div>
 <div class="row"><a class="btn ghost sm" href="/app/events/${esc(id)}/preview" target="_blank">Preview badge design</a>${rows.length ? `<a class="btn" href="/app/events/${esc(id)}/badges" target="_blank">Print all ${rows.length} badges</a><a class="btn ghost sm" href="/app/events/${esc(id)}/attendees.csv">Attendees CSV</a>` : ''}</div></div>
 ${rows.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Name</th><th>Company</th><th>Category</th><th>LinkedIn</th><th></th></tr></thead><tbody>${rows.map(a => `<tr>
@@ -422,11 +423,13 @@ async function addAttendee(req, env, id) {
   return go('/app/events/' + id, `Added ${clip(f.name)}.`);
 }
 
-async function importAttendees(req, env, id) {
+async function importAttendees(req, env, id, user, ev) {
   const f = await form(req);
   const rows = parseCsv(String(f.csv || '').slice(0, 500000)).map(attendeeFromRow).filter(a => a.name);
   if (!rows.length) return go('/app/events/' + id, '', 'No rows with a name were found. Include a header row with a Name column.');
   if (rows.length > 2000) return go('/app/events/' + id, '', 'Please import at most 2,000 attendees at a time.');
+  const gate = await participantGate(env, user, ev, rows.length);
+  if (gate) return gate;
   for (const a of rows) await insertAttendee(env, id, a);
   return go('/app/events/' + id, `Imported ${rows.length} attendee${rows.length === 1 ? '' : 's'}.`);
 }
@@ -591,8 +594,9 @@ export async function appRoutes(req, env, url, user, origin) {
     if (!sub) return m === 'POST' ? updateEvent(req, env, id) : html(await eventPage(env, user, url, ev));
     if (sub === '/badges') return eventBadges(env, ev, origin);
     if (sub === '/preview') return html(badgesSheet(`Badge preview · ${ev.name}`, ['Attendee', 'Exhibitor', 'Sponsor', 'Staff'].map((c, i) => badgeHtml({ name: ['Alexandra Morgan', 'Sam Lee', 'Jordan Rivera-Smith', 'Kim Park'][i], title: ['VP Partnerships', 'Founder & CEO', 'Head of Marketing', 'Event Staff'][i], company: ['Northwind Traders', 'Globex', 'Initech Solutions', ev.host_company || 'QRNetworking'][i], category: c, card_token: 'demo' }, ev, origin)), ev));
-    if (sub === '/attendees' && m === 'POST') return addAttendee(req, env, id);
-    if (sub === '/import' && m === 'POST') return importAttendees(req, env, id);
+    if (sub === '/attendees' && m === 'POST') return (await participantGate(env, user, ev, 1)) || addAttendee(req, env, id);
+    if (sub === '/import' && m === 'POST') return importAttendees(req, env, id, user, ev);
+    if (sub === '/plan') return m === 'POST' ? buyEventPlan(req, env, user, ev, origin) : html(await eventPlanPage(env, user, url, ev));
     if (sub === '/attendees.csv') {
       const rows = (await env.DB.prepare('SELECT * FROM attendees WHERE event_id = ? ORDER BY name COLLATE NOCASE').bind(id).all()).results.map(a => ({ ...a, card: origin + '/c/' + a.card_token }));
       return new Response(csv(rows, [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'], ['linkedin_url', 'LinkedIn'], ['category', 'Category'], ['card', 'Badge link']]), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="attendees.csv"' } });

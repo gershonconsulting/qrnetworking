@@ -162,6 +162,20 @@ r = await member('/app/plan'); ok(r.text.includes('50 of 70 contacts left'), 'pa
 r = await member('/app/scan', { method: 'POST', form: { raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Now Allowed\nEND:VCARD' } }); ok(r.loc.includes('/app/contacts/'), 'scanning works again after the pack');
 await whook(paid(sess + 'p', 'pass7'));
 r = await member('/app/plan'); ok(r.text.includes('Show Pass: unlimited until'), 'Show Pass active');
+
+console.log('event plans');
+const many = n => 'Name,Company\n' + Array.from({ length: n }, (_, i) => `Guest ${i},Co ${i}`).join('\n');
+r = await member(`/app/events/${myEv}`); ok(r.text.includes('Free plan · 2 of 25 participants'), 'event shows Free plan and count');
+r = await member(`/app/events/${myEv}/import`, { method: 'POST', form: { csv: many(24) } }); ok(r.loc.startsWith(`/app/events/${myEv}/plan?e=`), 'import past 25 sent to event plan');
+r = await member(`/app/events/${myEv}/plan`); ok(r.status === 200 && r.text.includes('Event 100') && r.text.includes('$99') && r.text.includes('$599'), 'event plan page with upgrades');
+r = await member(`/app/events/${myEv}/plan`, { method: 'POST', form: { plan: 'free' } }); ok(r.loc.includes('bigger'), 'cannot downgrade');
+const evPaid = (id, plan) => JSON.stringify({ type: 'checkout.session.completed', data: { object: { id, payment_status: 'paid', client_reference_id: memberId, metadata: { user_id: memberId, event_id: myEv, plan }, amount_total: 9900, currency: 'usd' } } });
+ok((await whook(evPaid('cs_ev_' + Date.now(), 'p100'))).status === 200, 'event plan webhook accepted');
+r = await member(`/app/events/${myEv}`); ok(r.text.includes('Event 100 plan · 2 of 100'), 'event upgraded to Event 100');
+r = await member(`/app/events/${myEv}/import`, { method: 'POST', form: { csv: many(24) } }); ok(r.loc.includes('Imported%2024'), 'import works after upgrade');
+r = await member(`/app/events/${myEv}/plan`); ok(r.text.includes('$150') && r.text.includes('$500'), 'upgrade pays the difference');
+r = await owner('/app/events'); const promoEv = (r.text.match(/href="\/app\/events\/(e[a-z0-9]+)"><b>Promo Fest/) || [])[1];
+r = await owner(`/app/events/${promoEv}`); ok(r.text.includes('Event 1,000 plan'), 'GERSHONFRIEND event is on the largest plan');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'deactivate' } }); ok(r.loc.includes('deactivated'), 'deactivate user');
 r = await member('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), 'deactivated user signed out');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'activate' } }); ok(r.loc.includes('active'), 'reactivate');

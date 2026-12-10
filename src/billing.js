@@ -65,21 +65,30 @@ async function stripe(env, path, params, method = 'POST') {
   return j;
 }
 
+// Use the Stripe price with this lookup key when it exists and has the same amount; otherwise an inline price
+// (so a missing product, an upgrade difference or a partial promo code still works).
+async function setPrice(env, q, lookup, cents, name) {
+  let price = null;
+  try { price = (await stripe(env, 'prices', new URLSearchParams({ 'lookup_keys[]': lookup, active: 'true' }), 'GET')).data?.[0]; } catch {}
+  if (price && price.unit_amount === cents && price.currency === 'usd') { q.set('line_items[0][price]', price.id); return; }
+  q.set('line_items[0][price_data][currency]', 'usd');
+  q.set('line_items[0][price_data][unit_amount]', String(cents));
+  q.set('line_items[0][price_data][product_data][name]', name);
+}
+
 export async function buy(req, env, user, origin) {
   if (!paymentsLive(env)) return redirect('/app/plan?e=' + encodeURIComponent('Payments are not open yet.'));
   const f = await form(req);
   const p = PACKS.find(x => x.key === f.product);
   if (!p) return redirect('/app/plan?e=' + encodeURIComponent('Unknown product.'));
   try {
-    const prices = await stripe(env, 'prices', new URLSearchParams({ 'lookup_keys[]': p.lookup, active: 'true' }), 'GET');
-    const price = prices.data && prices.data[0];
-    if (!price) throw new Error('This product is not set up in Stripe yet.');
     const q = new URLSearchParams({
-      mode: 'payment', 'line_items[0][price]': price.id, 'line_items[0][quantity]': '1',
+      mode: 'payment', 'line_items[0][quantity]': '1',
       client_reference_id: user.id, 'metadata[user_id]': user.id, 'metadata[product]': p.key,
       success_url: origin + '/app/plan?m=' + encodeURIComponent('Thank you. Your purchase is being added.'),
       cancel_url: origin + '/app/plan',
     });
+    await setPrice(env, q, p.lookup, p.price * 100, 'QRNetworking ' + p.name);
     if (user.email) q.set('customer_email', user.email);
     const s = await stripe(env, 'checkout/sessions', q);
     return redirect(s.url);
@@ -116,11 +125,89 @@ export async function stripeWebhook(req, env) {
   if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
     const s = ev.data && ev.data.object || {};
     const userId = (s.metadata && s.metadata.user_id) || s.client_reference_id, product = s.metadata && s.metadata.product;
-    if (s.payment_status === 'paid' && userId && PACKS.some(p => p.key === product)) {
+    const eventId = s.metadata && s.metadata.event_id, plan = s.metadata && s.metadata.plan;
+    if (s.payment_status === 'paid' && userId && eventId && TIERS[plan]) {
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO purchases (id,user_id,product,amount_cents,currency,created_at) VALUES (?,?,?,?,?,?)')
+        .bind(String(s.id), userId, 'event:' + eventId + ':' + plan, s.amount_total || 0, s.currency || 'usd', now()).run();
+      if (r.meta && r.meta.changes) {
+        const ev = await env.DB.prepare('SELECT plan FROM events WHERE id = ?').bind(eventId).first();
+        if (ev && tierOf(ev).max < TIERS[plan].max) await env.DB.prepare('UPDATE events SET plan = ? WHERE id = ?').bind(plan, eventId).run();
+      }
+    } else if (s.payment_status === 'paid' && userId && PACKS.some(p => p.key === product)) {
       const r = await env.DB.prepare('INSERT OR IGNORE INTO purchases (id,user_id,product,amount_cents,currency,created_at) VALUES (?,?,?,?,?,?)')
         .bind(String(s.id), userId, product, s.amount_total || 0, s.currency || 'usd', now()).run();
       if (r.meta && r.meta.changes) await grant(env, userId, product); // first delivery only
     }
   }
   return json({ received: true });
+}
+
+// ---------------- event plans (one-time payment per event, by participants) ----------------
+export const TIERS = {
+  free: { key: 'free', name: 'Free', max: 25, price: 0 },
+  p100: { key: 'p100', name: 'Event 100', max: 100, price: 99, lookup: 'qrn_event_100' },
+  p300: { key: 'p300', name: 'Event 300', max: 300, price: 249, lookup: 'qrn_event_300' },
+  p1000: { key: 'p1000', name: 'Event 1,000', max: 1000, price: 599, lookup: 'qrn_event_1000' },
+};
+export const tierOf = e => TIERS[e.plan] || TIERS.free;
+const unlimited = (env, user) => !paymentsLive(env) || user.role === 'admin' || user.role === 'staff';
+
+// May `n` more participants be added to this event? Returns null when yes, or a redirect to the plan page.
+export async function participantGate(env, user, e, n) {
+  if (unlimited(env, user)) return null;
+  const c = (await env.DB.prepare('SELECT COUNT(*) AS n FROM attendees WHERE event_id = ?').bind(e.id).first()).n;
+  const t = tierOf(e);
+  if (c + n <= t.max) return null;
+  return redirect(`/app/events/${e.id}/plan?e=` + encodeURIComponent(`The ${t.name} plan allows up to ${t.max.toLocaleString('en-US')} participants (you have ${c}, adding ${n}). Choose a bigger plan to continue.`));
+}
+
+async function promoPct(env, e) {
+  if (!e.promo_code) return 0;
+  const p = await env.DB.prepare('SELECT percent_off FROM promo_codes WHERE code = ?').bind(e.promo_code).first();
+  return p ? Math.min(100, p.percent_off) : 0;
+}
+// Upgrades pay the difference with the current plan (default in the Stripe guide), minus the event's promo code.
+const upgradeCents = (e, t, pct) => Math.round((t.price - tierOf(e).price) * 100 * (100 - pct) / 100);
+
+export async function eventPlanPage(env, user, url, e) {
+  const c = (await env.DB.prepare('SELECT COUNT(*) AS n FROM attendees WHERE event_id = ?').bind(e.id).first()).n;
+  const cur = tierOf(e), pct = await promoPct(env, e), live = paymentsLive(env);
+  const ups = Object.values(TIERS).filter(t => t.max > cur.max);
+  const card = t => { const cents = upgradeCents(e, t, pct); return `<div class="card stack"><h2>${t.name}</h2><div style="font-size:34px;font-weight:700">$${(cents / 100).toLocaleString('en-US')}</div>
+<p class="muted small" style="margin:0">Up to ${t.max.toLocaleString('en-US')} participants${cur.price ? ` · you pay the difference with ${cur.name}` : ''}${pct ? ` · ${pct}% off with ${esc(e.promo_code)}` : ''}</p>
+${!live ? '<button class="btn block" disabled>Payments open soon</button>' : `<form method="post" action="/app/events/${esc(e.id)}/plan"><input type="hidden" name="plan" value="${t.key}"><button class="btn block">${cents ? 'Pay and upgrade' : 'Upgrade'}</button></form>`}</div>`; };
+  return appPage({
+    title: 'Event plan · ' + e.name, user, active: 'event',
+    body: `${flash(url)}<div class="head"><div class="small"><a href="/app/events/${esc(e.id)}">${esc(e.name)}</a></div><h1>Event plan</h1><p class="sub">One-time payment per event, based on the number of participants. Attendees never pay.</p></div>
+<div class="card spread"><div class="stat"><span class="muted small">Current plan</span><b>${cur.name}</b><span class="small muted">${c} of ${cur.max.toLocaleString('en-US')} participants</span></div><a class="small" href="/pricing">See pricing</a></div>
+${ups.length ? `<h2 style="margin:24px 0 12px">Upgrade</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">${ups.map(card).join('')}</div>` : '<p class="muted" style="margin-top:16px">This event is on the largest plan. For more than 1,000 participants, <a href="mailto:hello@gershon.ai?subject=QRNetworking%20quote">ask us for a quote</a>.</p>'}
+<p class="small muted" style="margin-top:16px">Payments in US dollars by card through Stripe.</p>`,
+  });
+}
+
+export async function buyEventPlan(req, env, user, e, origin) {
+  const back = `/app/events/${e.id}/plan`;
+  const f = await form(req);
+  const t = TIERS[f.plan];
+  if (!t || t.max <= tierOf(e).max) return redirect(back + '?e=' + encodeURIComponent('Choose a bigger plan.'));
+  const cents = upgradeCents(e, t, await promoPct(env, e));
+  if (cents <= 0) { // fully covered by a promo code
+    await env.DB.prepare('UPDATE events SET plan = ? WHERE id = ?').bind(t.key, e.id).run();
+    return redirect(`/app/events/${e.id}?m=` + encodeURIComponent(`Upgraded to ${t.name}.`));
+  }
+  if (!paymentsLive(env)) return redirect(back + '?e=' + encodeURIComponent('Payments are not open yet.'));
+  try {
+    const q = new URLSearchParams({
+      mode: 'payment', 'line_items[0][quantity]': '1',
+      client_reference_id: user.id, 'metadata[user_id]': user.id, 'metadata[event_id]': e.id, 'metadata[plan]': t.key,
+      success_url: origin + `/app/events/${e.id}?m=` + encodeURIComponent(`Thank you. ${t.name} is being activated.`),
+      cancel_url: origin + back,
+    });
+    await setPrice(env, q, t.lookup, cents, `QRNetworking ${t.name}${tierOf(e).price ? ` (upgrade from ${tierOf(e).name})` : ''}: ${e.name}`.slice(0, 250));
+    if (user.email) q.set('customer_email', user.email);
+    const s = await stripe(env, 'checkout/sessions', q);
+    return redirect(s.url);
+  } catch (err) {
+    return redirect(back + '?e=' + encodeURIComponent(String(err.message || err).slice(0, 160)));
+  }
 }
