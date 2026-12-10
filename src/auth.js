@@ -7,6 +7,8 @@ const DAYS = 30;
 
 export const secretOf = env => env.SESSION_SECRET || env.APP_PASSWORD || '';
 export const origin = (env, url) => env.PUBLIC_ORIGIN || url.origin;
+// LinkedIn returns to the host the sign-in started on (www.qrnetworking.com, or the workers.dev fallback address).
+const liBase = (env, url) => url.hostname.endsWith('.workers.dev') ? url.origin : origin(env, url);
 const secureFor = url => url.protocol === 'https:';
 
 export async function sessionUser(req, env) {
@@ -104,7 +106,7 @@ export async function startLinkedIn(req, env, url) {
   const state = `${nonce}.${(await hmac(secretOf(env), body)).slice(0, 32)}`;
   const q = new URLSearchParams({
     response_type: 'code', client_id: env.LINKEDIN_CLIENT_ID,
-    redirect_uri: origin(env, url) + '/callback', state, scope: 'openid profile email',
+    redirect_uri: liBase(env, url) + '/callback', state, scope: 'openid profile email',
   });
   return redirect(`${LI_AUTH}?${q}`, { 'set-cookie': setCookie(STATE, body, { maxAge: 600, secure: secureFor(url) }) }, 302);
 }
@@ -120,7 +122,7 @@ export async function linkedInCallback(req, env, url, fetchFn = fetch) {
 
   const tr = await fetchFn(LI_TOKEN, {
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: origin(env, url) + '/callback', client_id: env.LINKEDIN_CLIENT_ID, client_secret: env.LINKEDIN_CLIENT_SECRET }),
+    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: liBase(env, url) + '/callback', client_id: env.LINKEDIN_CLIENT_ID, client_secret: env.LINKEDIN_CLIENT_SECRET }),
   });
   const tok = await tr.json().catch(() => ({}));
   if (!tr.ok || !tok.access_token) return fail('LinkedIn did not accept the sign-in. Please try again.');
