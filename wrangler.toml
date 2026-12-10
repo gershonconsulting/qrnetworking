@@ -5,6 +5,11 @@ workers_dev = true
 keep_vars = true
 
 # D1 database "qrnetworking" (schema: migrations/). Apply with: npx wrangler d1 migrations apply qrnetworking --remote
+routes = [
+  { pattern = "www.qrnetworking.com", custom_domain = true },
+  { pattern = "qrnetworking.com", custom_domain = true }
+]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "qrnetworking"
@@ -22,8 +27,3 @@ OPEN_SIGNUP = "0"
 #   LINKEDIN_CLIENT_SECRET  LinkedIn developer app "QRNetworking.com"
 #   RESEND_API_KEY          optional, emails temporary passwords to new users
 
-# Custom domains (enable once qrnetworking.com is a zone in this Cloudflare account):
-# routes = [
-#   { pattern = "www.qrnetworking.com", custom_domain = true },
-#   { pattern = "qrnetworking.com", custom_domain = true }
-# ]

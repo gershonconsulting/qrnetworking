@@ -15,8 +15,8 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
-- ❌ Set secrets APP_PASSWORD, LINKEDIN_CLIENT_SECRET (Olivier, Worker -> Settings -> Variables and secrets)
-- ❌ qrnetworking.com DNS is at Tierra (ns1/ns2.tierra.net, mail mx1/mx2.daemonmail.net); www forwards to a dead sandbox. Needs zone on Cloudflare, then enable custom-domain routes in wrangler.toml
+- ✅ Secrets APP_PASSWORD, LINKEDIN_CLIENT_SECRET set by Olivier (2026-12-10)
+- ✅ qrnetworking.com zone moved to Cloudflare (mail records kept); custom domains www + apex on the Worker (2026-12-10)
 - ❌ LinkedIn app: add product "Sign In with LinkedIn using OpenID Connect"; redirect URL https://www.qrnetworking.com/callback already set
 - ✅ From the original Flutter app (zip from Olivier, 2026-12-10): CES badge links (l4e.us/…/LAST/FIRST/COMPANY) parsed on scan; follow-up email "Met at <event>" with the QRNetworking.com line
 - ❌ Not ported (on purpose): guessed emails/LinkedIn URLs with "accuracy" scores (they were invented, not verified), Firebase Analytics. Mobile app = later (Olivier: web first)
