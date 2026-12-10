@@ -14,7 +14,8 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Tests: npm test 7/7, e2e 55/55 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
-- ❌ Connect Workers Builds to this repo (Cloudflare dashboard) and set secrets APP_PASSWORD, LINKEDIN_CLIENT_SECRET
+- ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
+- ❌ Set secrets APP_PASSWORD, LINKEDIN_CLIENT_SECRET (Olivier, Worker -> Settings -> Variables and secrets)
 - ❌ qrnetworking.com DNS is at Tierra (ns1/ns2.tierra.net, mail mx1/mx2.daemonmail.net); www forwards to a dead sandbox. Needs zone on Cloudflare, then enable custom-domain routes in wrangler.toml
 - ❌ LinkedIn app: add product "Sign In with LinkedIn using OpenID Connect"; redirect URL https://www.qrnetworking.com/callback already set
 - ❌ Old app features not ported: email/LinkedIn "pattern guessing" with accuracy scores, Firebase Analytics, event-specific email templates
