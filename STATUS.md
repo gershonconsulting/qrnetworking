@@ -18,7 +18,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
 - ✅ Secrets APP_PASSWORD, LINKEDIN_CLIENT_SECRET set by Olivier (2026-12-10)
 - ✅ qrnetworking.com zone moved to Cloudflare (mail records kept); custom domains www + apex on the Worker (2026-12-10)
-- ❌ LinkedIn app: add product "Sign In with LinkedIn using OpenID Connect"; redirect URL https://www.qrnetworking.com/callback already set
+- ✅ LinkedIn app redirect URLs: www.qrnetworking.com/callback + qrnetworking.oattia.workers.dev/callback (sign-in from workers.dev returns there)
 - ✅ From the original Flutter app (zip from Olivier, 2026-12-10): CES badge links (l4e.us/…/LAST/FIRST/COMPANY) parsed on scan; follow-up email "Met at <event>" with the QRNetworking.com line
 - ❌ Not ported (on purpose): guessed emails/LinkedIn URLs with "accuracy" scores (they were invented, not verified), Firebase Analytics. Mobile app = later (Olivier: web first)
 - ❌ The original Flutter code hard-codes the old LinkedIn client secret: it is not committed here; rotate it
