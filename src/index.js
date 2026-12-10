@@ -1,6 +1,6 @@
 // QRNetworking.com by Gershon.AI — Cloudflare Worker entry.
 import { html, redirect, json } from './lib.js';
-import { homePage, privacyPage, termsPage, cardPage, notFound, FAVICON } from './public.js';
+import { homePage, pricingPage, privacyPage, termsPage, cardPage, notFound, FAVICON } from './public.js';
 import { sessionUser, handleLogin, signOut, startLinkedIn, linkedInCallback, origin as originOf } from './auth.js';
 import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
@@ -27,6 +27,7 @@ export async function handle(req, env, ctx) {
   if (p === '/' ) return html(homePage(user, origin));
   if (p === '/privacy' || p.toLowerCase() === '/privacypolicy') return html(privacyPage(user)); // /PrivacyPolicy is the URL given to LinkedIn
   if (p === '/terms') return html(termsPage(user));
+  if (p === '/pricing') return html(pricingPage(user));
   if (p === '/favicon.svg' || p === '/favicon.ico') return new Response(FAVICON, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
   if (p === '/robots.txt') return new Response('User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /c/\n', { headers: { 'content-type': 'text/plain' } });
   if (p === '/health') return json({ ok: true, version: VERSION });

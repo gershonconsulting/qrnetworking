@@ -15,7 +15,7 @@ export function homePage(user, origin) {
   const body = `<div class="gh">
 <svg class="net" viewBox="0 0 1400 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#ffffff" stroke-opacity=".14" fill="none"><path d="M120 170L560 300 780 190 1090 320 1330 210"/><path d="M560 300L700 470 1090 320"/><path d="M780 190L930 90 1330 210"/><path d="M120 170L330 60 780 190"/></g><g fill="#FE4A2E"><circle cx="120" cy="170" r="4"/><circle cx="560" cy="300" r="5"/><circle cx="780" cy="190" r="4"/><circle cx="1090" cy="320" r="6"/><circle cx="1330" cy="210" r="4"/><circle cx="700" cy="470" r="4"/><circle cx="930" cy="90" r="5"/><circle cx="330" cy="60" r="3"/></g></svg>
 <nav class="gnav"><a class="gbrand" href="/">${big}<span><b>QRNetworking</b><i>.com</i><small>by Gershon.AI</small></span></a>
-<div class="glinks"><a href="#how">How it works</a><a href="#features">Features</a><a href="/privacy">Privacy</a><a href="https://gershon.ai">Gershon.AI</a></div>
+<div class="glinks"><a href="#how">How it works</a><a href="#features">Features</a><a href="/pricing">Pricing</a><a href="https://gershon.ai">Gershon.AI</a></div>
 ${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" href="/login">Sign in</a>'}</nav>
 <div class="ghero"><div>
 <div class="gpills"><span class="on">Any event</span><span>LinkedIn connect</span><span>QR badges</span></div>
@@ -41,7 +41,7 @@ ${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every 
 <section class="gband"><div><div class="geye r">Running an event soon?</div><h2>Put QRNetworking on every badge.</h2><p>Start on your own in minutes, or let the Gershon.AI team in New York set it up for your trade show or conference.</p></div>
 <div class="gbc">${user ? '<a class="gb" href="/app/events">Create your event</a>' : `<a class="gb" href="/auth/linkedin?next=%2Fapp%2Fevents">${LI_ICON} Start with LinkedIn</a>`}<a class="gb2" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI →</a></div></section>
 </main>
-<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a></footer>`;
+<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/pricing">Pricing</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a></footer>`;
   return page({
     title: 'QRNetworking.com by Gershon.AI · Event networking with QR badges',
     bodyClass: 'home',
@@ -51,6 +51,58 @@ ${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every 
     body,
   });
 }
+
+// Pricing (Olivier 2026-12-10): per event, by number of participants. One-time payment per event.
+export const PLANS = [
+  { key: 'free', name: 'Free', price: 0, max: 25, blurb: 'Try it on a meetup or a dinner.' },
+  { key: 'p100', name: 'Event 100', price: 99, max: 100, blurb: 'Workshops, seminars, small conferences.', popular: true },
+  { key: 'p300', name: 'Event 300', price: 249, max: 300, blurb: 'Conferences and trade-show pavilions.' },
+  { key: 'p1000', name: 'Event 1,000', price: 599, max: 1000, blurb: 'Large conferences and trade shows.' },
+];
+
+export function pricingPage(user) {
+  const big = LOGO.replace('width="28" height="28"', 'width="46" height="46"');
+  const start = user ? '/app/events' : '/auth/linkedin?next=%2Fapp%2Fevents';
+  const inc = ['Sign in with LinkedIn', 'Participant upload (CSV / Excel)', 'QR badges with your logo and colours', 'Badge scanning from any phone', 'Contacts, follow-up email, CSV and vCard export', 'Event manager dashboard and staff accounts'];
+  const card = p => `<div class="pc${p.popular ? ' pop' : ''}">${p.popular ? '<span class="tag">Most popular</span>' : ''}<div class="geye r">${p.name}</div>
+<div class="pr">$${p.price}<small>${p.price ? ' per event' : ''}</small></div><div class="pm">Up to <b>${p.max.toLocaleString('en-US')}</b> participants</div><p>${p.blurb}</p>
+<a class="${p.popular ? 'gb' : 'gb2 dk'}" href="${start}">${p.price ? 'Create your event' : 'Start free'}</a></div>`;
+  const body = `<div class="gh sm">
+<nav class="gnav"><a class="gbrand" href="/">${big}<span><b>QRNetworking</b><i>.com</i><small>by Gershon.AI</small></span></a>
+<div class="glinks"><a href="/#how">How it works</a><a href="/#features">Features</a><a href="/pricing">Pricing</a><a href="https://gershon.ai">Gershon.AI</a></div>
+${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" href="/login">Sign in</a>'}</nav>
+<div class="ghero one"><div><div class="geye">Pricing · per event</div><h1>Simple pricing, <em>per event.</em></h1>
+<p class="glead">Pay once per event, based on how many participants you upload. Every plan includes every feature. Attendees never pay.</p></div></div></div>
+<main class="gbody"><section style="padding-top:56px"><div class="pgrid">${PLANS.map(card).join('')}</div>
+<div class="pinc"><div><div class="geye r">Included in every plan</div><h2>Everything, for every event.</h2></div><ul>${inc.map(i => `<li>${i}</li>`).join('')}</ul></div>
+<p class="gsub" style="max-width:none">More than 1,000 participants, a series of events or a trade-show organizer? <a href="mailto:hello@gershon.ai?subject=QRNetworking%20quote" style="color:#FE1B04">Ask us for a quote</a>. Prices in US dollars. Have a promotional code? Enter it when you create your event.</p></section>
+<section class="gband"><div><div class="geye r">Start now</div><h2>Events up to 25 participants are free.</h2><p>Sign in with LinkedIn, create your event and print your badges today.</p></div>
+<div class="gbc"><a class="gb" href="${start}">${user ? 'Create your event' : `${LI_ICON} Start with LinkedIn`}</a><a class="gb2" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI →</a></div></section></main>
+<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/pricing">Pricing</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a></footer>`;
+  return page({
+    title: 'Pricing · QRNetworking.com by Gershon.AI',
+    bodyClass: 'home',
+    head: `<meta name="description" content="QRNetworking pricing per event: free up to 25 participants, $99 up to 100, $249 up to 300, $599 up to 1,000.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>${HOME_CSS}${PRICING_CSS}</style>`,
+    body,
+  });
+}
+
+const PRICING_CSS = `
+.gh.sm{padding-bottom:56px}.ghero.one{grid-template-columns:minmax(0,1fr);padding-top:40px}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pc{background:#fff;border:1px solid #E7E4DA;border-radius:18px;padding:28px 24px;display:flex;flex-direction:column;position:relative}
+.pc.pop{border:2px solid #FE1B04;box-shadow:0 18px 50px rgba(254,27,4,.12)}
+.pc .tag{position:absolute;top:-12px;left:24px;background:#FE1B04;color:#fff;font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px}
+.pr{font-family:Fraunces,Georgia,serif;font-size:52px;font-weight:500;line-height:1;margin:6px 0 10px}.pr small{font-family:Inter,sans-serif;font-size:15px;color:#6B7180;font-weight:400}
+.pm{font-size:16px;color:#141821}.pc p{color:#3B4252;font-size:15px;line-height:1.5;margin:10px 0 22px;flex:1}
+.pc .gb,.pc .gb2{justify-content:center}.gb2.dk{color:#141821!important;border-color:#CFCABC}.gb2.dk:hover{background:#F1EFE7}
+.pinc{margin-top:40px;background:#fff;border:1px solid #E7E4DA;border-radius:18px;padding:32px;display:grid;grid-template-columns:.9fr 1.1fr;gap:28px;align-items:center}
+.pinc h2{font-size:32px!important}.pinc ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:12px 24px}
+.pinc li{font-size:15px;color:#3B4252;padding-left:26px;position:relative}.pinc li:before{content:'✓';position:absolute;left:0;color:#FE1B04;font-weight:700}
+@media (max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)}.pinc{grid-template-columns:minmax(0,1fr)}.pinc ul{grid-template-columns:minmax(0,1fr)}}
+`;
 
 const HOME_CSS = `
 body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#141821}

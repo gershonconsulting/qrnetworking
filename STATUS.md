@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-10)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.7.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.8.0
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0005 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -17,8 +17,9 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.5.0 Badge designer per event (src/badges.js): one format for now (Olivier): adhesive labels 4 × 3⅓ in, 6 per letter sheet, Avery 5164/8164 positions (label size to be confirmed by Olivier; Amazon page not reachable from Claude), colour with presets, logo upload (PNG/JPG/WebP/SVG ≤300 KB, stored as data URL), preview page; first name very large, last name, title and company larger
 - ✅ v1.6.0 "Suggest colours from the company website" in badge design (src/colors.js: theme-color meta, brand CSS variables, most used saturated colours from the page + up to 3 stylesheets)
 - ✅ v1.7.0 Promotional code on New event (optional, validated). GERSHONFRIEND = free. Admin manages codes (add, % off, on/off) under Users
-- ❌ Pricing/payment without a code: not defined yet (waiting on Olivier); events are created either way
-- ✅ Tests: npm test 9/9, e2e 86/86 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ v1.8.0 Pricing page /pricing (Olivier 2026-12-10): per event, free ≤25 participants, $99 ≤100, $249 ≤300, $599 ≤1,000, quote above
+- ❌ Stripe payments: waiting on Charles (docs/stripe-setup.md: products with lookup keys qrn_event_100/300/1000, restricted key + webhook secret as Worker secrets STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET, webhook /stripe/webhook). Then build Checkout + webhook + participant limits
+- ✅ Tests: npm test 9/9, e2e 87/87 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
