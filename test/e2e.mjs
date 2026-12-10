@@ -24,7 +24,7 @@ let r;
 console.log('public pages');
 r = await anon('/'); ok(r.status === 200 && r.text.includes('<b>QRNetworking</b>') && r.text.includes('by Gershon.AI') && r.text.includes('Upload your participants'), 'homepage with brand and QR');
 r = await anon('/privacy'); ok(r.status === 200 && r.text.includes('Privacy Policy'), 'privacy page');
-r = await anon('/PrivacyPolicy'); ok(r.status === 301 && r.loc === '/privacy', '/PrivacyPolicy redirects');
+r = await anon('/PrivacyPolicy'); ok(r.status === 200 && r.text.includes('Privacy Policy') && r.text.includes('participant lists'), '/PrivacyPolicy serves the policy');
 r = await anon('/terms'); ok(r.status === 200, 'terms page');
 r = await anon('/c/demo'); ok(r.status === 200 && r.text.includes('Alex Morgan'), 'demo card');
 r = await anon('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), '/app needs sign-in');

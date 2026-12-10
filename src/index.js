@@ -25,7 +25,7 @@ export async function handle(req, env, ctx) {
   const user = await sessionUser(req, env);
 
   if (p === '/' ) return html(homePage(user, origin));
-  if (p === '/privacy' || p.toLowerCase() === '/privacypolicy') return p === '/privacy' ? html(privacyPage(user)) : redirect('/privacy', {}, 301);
+  if (p === '/privacy' || p.toLowerCase() === '/privacypolicy') return html(privacyPage(user)); // /PrivacyPolicy is the URL given to LinkedIn
   if (p === '/terms') return html(termsPage(user));
   if (p === '/favicon.svg' || p === '/favicon.ico') return new Response(FAVICON, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
   if (p === '/robots.txt') return new Response('User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /c/\n', { headers: { 'content-type': 'text/plain' } });

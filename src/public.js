@@ -135,16 +135,16 @@ export function privacyPage(user) {
     title: 'Privacy Policy · QRNetworking',
     user,
     body: `<div class="wrap" style="max-width:820px;margin-top:24px"><div class="card">
-<h1>Privacy Policy</h1><p class="sub">Effective December 9, 2026 · QRNetworking.com by Gershon.AI</p>
+<h1>Privacy Policy</h1><p class="sub">Effective December 10, 2026 · QRNetworking.com by Gershon.AI</p>
 ${s('1. Who we are', 'QRNetworking.com is an event networking service operated by Gershon Consulting ("Gershon.AI", "we"). Questions: <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>.')}
 ${s('2. Information we collect', `<ul>
-<li><b>Account data</b>: your name, email, job title, company, phone and LinkedIn profile URL, entered by you or by your event organizer.</li>
+<li><b>Account data</b>: your name, email, job title, company, phone and LinkedIn profile URL, entered by you, taken from LinkedIn when you sign in with it, or entered by your event organizer.</li>
 <li><b>LinkedIn sign-in</b>: if you choose "Sign in with LinkedIn", LinkedIn shares your name, email address, profile picture and a member ID (OpenID Connect scopes <span class="mono">openid profile email</span>). We do not post on LinkedIn or read your connections.</li>
-<li><b>Attendee data</b>: name, title, company, email, phone and LinkedIn URL that an organizer adds to print event badges.</li>
-<li><b>Scanned contacts</b>: when you scan a badge or QR code, the decoded text and the contact details you save, plus your notes.</li>
+<li><b>Events and participant lists</b>: the events an organizer creates (name, dates, venue) and the participants they add or upload from a file (name, title, company, email, phone, LinkedIn URL, category such as Attendee, Exhibitor, Sponsor or Staff) to print badges. The organizer is responsible for having the right to upload that list.</li>
+<li><b>Scanned contacts</b>: when you scan a badge or QR code, the decoded text and the contact details you save, the event where you met, plus your notes.</li>
 <li><b>Technical data</b>: a sign-in cookie and standard server logs (IP address, browser, time) kept by our hosting provider for security.</li></ul>`)}
 ${s('3. How we use it', '<ul><li>To run your account and sign you in.</li><li>To print badges and show a contact card when a badge is scanned.</li><li>To keep your list of scanned contacts and let you export it (CSV, vCard).</li><li>To send account emails such as a temporary password.</li></ul>We do not sell personal data and we do not use it for advertising.')}
-${s('4. Who can see what', 'Your scanned contacts and notes are visible only to you. A badge card page shows the name, title, company, picture and LinkedIn link of that badge holder to anyone who scans it; email and phone are only shared through the "Save to phone contacts" file. Event admins can see and edit the attendees and users of the events they run.')}
+${s('4. Who can see what', 'Your scanned contacts and notes are visible only to you. A badge card page shows the name, title, company, picture and LinkedIn link of that badge holder to anyone who scans it; email and phone are only shared through the "Save to phone contacts" file. Each organizer sees and edits only the events they created and their participants. Gershon.AI administrators can access all accounts and events to run and support the service.')}
 ${s('5. Service providers', '<ul><li>Cloudflare (hosting, database, security)</li><li>LinkedIn (optional sign-in)</li><li>Resend (account emails)</li><li>Google Fonts (typeface)</li></ul>Camera images used to scan badges are processed in your browser and never uploaded.')}
 ${s('6. Retention', 'We keep your data while your account is active. Deleting a contact removes it immediately. When an organizer deletes a user or an event, the related data is deleted. Server logs are kept for up to 30 days.')}
 ${s('7. Your rights', 'You can view, correct, export and delete your data in the app, or ask us at <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>. Depending on where you live (for example under GDPR or CCPA) you may also object to processing or complain to your data protection authority. We respond within 30 days.')}
