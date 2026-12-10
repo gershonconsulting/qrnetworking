@@ -41,10 +41,10 @@ const temp = (r.text.match(/class="secret">([^<]+)</) || [])[1];
 ok(r.status === 200 && temp, 'admin creates user, temp password shown');
 r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Dup', email, role: 'member' } }); ok(r.status === 303 && r.loc.includes('already'), 'duplicate email refused');
 
-r = await owner('/app/events', { method: 'POST', form: { name: 'Test Expo 2027', starts_on: '2027-01-06', venue: 'Las Vegas' } });
+r = await owner('/app/events', { method: 'POST', form: { name: 'Test Expo 2027', starts_on: '2027-01-06', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_first_name: 'Nora', host_last_name: 'North', host_website: 'www.northwind.test', host_linkedin: 'linkedin.com/company/northwind' } });
 const eventId = (r.loc.match(/\/app\/events\/(e[a-z0-9]+)/) || [])[1];
 ok(eventId, 'event created');
-r = await owner(`/app/events/${eventId}/attendees`, { method: 'POST', form: { name: 'Sam Speaker', title: 'CTO', company: 'Globex', email: 'sam@globex.test', linkedin_url: 'linkedin.com/in/samspeaker', category: 'Exhibitor' } });
+r = await owner(`/app/events/${eventId}/attendees`, { method: 'POST', form: { first_name: 'Sam', last_name: 'Speaker', title: 'CTO', company: 'Globex', email: 'sam@globex.test', linkedin_url: 'linkedin.com/in/samspeaker', category: 'Exhibitor' } });
 ok(r.status === 303 && r.loc.includes('Added'), 'attendee added');
 r = await owner(`/app/events/${eventId}/import`, { method: 'POST', form: { csv: 'Name,Title,Company,Email,LinkedIn,Category\nAna Silva,CEO,"Foo, Ltd",ana@foo.test,https://www.linkedin.com/in/anasilva,Exhibitor\nBo Chen,Engineer,Initech,,,\n' } });
 ok(r.loc.includes('Imported%202%20attendees'), 'CSV import of 2 attendees', r.loc);
@@ -53,7 +53,24 @@ ok(r.text.includes('Ana Silva') && r.text.includes('Foo, Ltd') && r.text.include
 const tokens = [...r.text.matchAll(/\/app\/badge\/([a-z0-9]+)/g)].map(m => m[1]);
 ok(tokens.length === 3, '3 badge links');
 r = await owner(`/app/events/${eventId}/badges`); ok(r.status === 200 && (r.text.match(/class="bdg"/g) || []).length === 3 && r.text.includes('EXHIBITOR'), 'badge sheet with 3 badges');
+r = await owner(`/app/events/${eventId}`); ok(r.text.includes('Hosted by <b>Northwind Inc.</b>') && r.text.includes('contact Nora North') && r.text.includes('>northwind.test</a>') && r.text.includes('https://linkedin.com/company/northwind'), 'host company, contact, domain, LinkedIn page shown');
+r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test Expo 2027', host_company: 'Northwind Inc.', host_linkedin: 'https://example.com/x' } }); ok(r.loc.includes('LinkedIn'), 'non-LinkedIn company page refused');
+r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test Expo 2027', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_website: 'northwind.test' } }); ok(r.loc.includes('saved'), 'event details edited');
 r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('text/csv') && r.text.includes('Badge link'), 'attendees CSV');
+
+console.log('staff');
+const staff = agent(), semail = `s${Date.now()}@example.com`;
+r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Stu Staff', email: semail, role: 'staff' } });
+const stemp = (r.text.match(/class="secret">([^<]+)</) || [])[1]; ok(stemp, 'admin adds a staff member');
+r = await owner('/app/admin'); ok(r.text.includes(semail) && r.text.includes('>Staff</span>'), 'staff shown in users');
+await staff('/login', { method: 'POST', form: { email: semail, password: stemp } });
+await staff('/app/profile', { method: 'POST', form: { what: 'password', password: 'staff-password-123' } });
+r = await staff('/app/events'); ok(r.status === 200 && r.text.includes('Test Expo 2027'), 'staff sees every event');
+r = await staff(`/app/events/${eventId}/attendees`, { method: 'POST', form: { name: 'Stella Staffadded', category: 'Staff' } }); ok(r.loc.includes('Added'), 'staff adds a participant');
+r = await staff(`/app/events/${eventId}/badges`); ok((r.text.match(/class="bdg"/g) || []).length === 4, 'staff prints badges');
+r = await staff(`/app/events/${eventId}`); ok(!r.text.includes('Delete event'), 'staff has no delete-event button');
+r = await staff(`/app/events/${eventId}/delete`, { method: 'POST' }); ok(r.status === 403, 'staff cannot delete the event');
+r = await staff('/app/admin'); ok(r.status === 403, 'staff cannot open users');
 
 console.log('member');
 r = await member('/login', { method: 'POST', form: { email, password: temp } }); ok(r.status === 303 && r.loc.startsWith('/app/profile'), 'member signs in, must change password');
@@ -102,7 +119,7 @@ r = await anon('/callback?code=x&state=forged.sig'); ok(r.status === 303 && r.lo
 
 console.log('admin actions');
 r = await owner('/app/admin'); const uid = (r.text.match(new RegExp(`/app/admin/users/(u[a-z0-9]+)"[\\s\\S]*?`)) || [])[1];
-const memberId = [...r.text.matchAll(/\/app\/admin\/users\/(u[a-z0-9]+)/g)].map(m => m[1]).find(Boolean);
+const memberId = (r.text.split(email)[1].match(/\/app\/admin\/users\/(u[a-z0-9]+)/) || [])[1];
 ok(r.text.includes(email), 'admin sees new user');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'deactivate' } }); ok(r.loc.includes('deactivated'), 'deactivate user');
 r = await member('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), 'deactivated user signed out');

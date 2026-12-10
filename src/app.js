@@ -244,34 +244,68 @@ async function updateProfile(req, env, user, url) {
 
 // ---------------- events & badges (any signed-in user runs their own events; admins see all) ----------------
 async function eventsPage(env, user, url) {
-  const all = user.role === 'admin';
+  const all = seesAll(user);
   const evs = (await env.DB.prepare(`SELECT e.*, (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id) AS n FROM events e ${all ? '' : 'WHERE e.created_by = ?1 '}ORDER BY starts_on DESC, created_at DESC`).bind(...(all ? [] : [user.id])).all()).results;
   return appPage({
     title: 'Events', user, active: 'event',
     body: `${flash(url)}<div class="head"><h1>My events</h1><p class="sub">Create your event, upload your participants, print their QR badges. Any event: trade show, conference, meetup, gala.</p></div>
-${evs.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Event</th><th>Dates</th><th>Venue</th><th>Attendees</th></tr></thead><tbody>${evs.map(e => `<tr><td><a href="/app/events/${esc(e.id)}"><b>${esc(e.name)}</b></a></td><td class="small">${esc([e.starts_on, e.ends_on].filter(Boolean).join(' → '))}</td><td class="small">${esc(e.venue)}</td><td class="mono">${e.n}</td></tr>`).join('')}</tbody></table></div>` : ''}
-<form class="card" method="post" action="/app/events" style="max-width:640px"><h2 style="margin-bottom:14px">New event</h2>
-<div class="field"><label class="l" for="name">Event name</label><input class="inp" id="name" name="name" required placeholder="Spring Summit 2027"></div>
-<div class="grid2"><div class="field"><label class="l" for="s">Starts</label><input class="inp" id="s" name="starts_on" type="date"></div><div class="field"><label class="l" for="en">Ends</label><input class="inp" id="en" name="ends_on" type="date"></div></div>
-<div class="grid2"><div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="City or venue"></div><div class="field"><label class="l" for="c">Badge colour</label><input class="inp" id="c" name="color" type="color" value="#FE1B04" style="padding:4px"></div></div>
+${evs.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Event</th><th>Host</th><th>Dates</th><th>Venue</th><th>Attendees</th></tr></thead><tbody>${evs.map(e => `<tr><td><a href="/app/events/${esc(e.id)}"><b>${esc(e.name)}</b></a></td><td class="small">${esc(e.host_company || e.host_domain)}</td><td class="small">${esc([e.starts_on, e.ends_on].filter(Boolean).join(' → '))}</td><td class="small">${esc(e.venue)}</td><td class="mono">${e.n}</td></tr>`).join('')}</tbody></table></div>` : ''}
+<form class="card" method="post" action="/app/events" style="max-width:760px"><h2 style="margin-bottom:14px">New event</h2>
+${eventFields({})}
 <button class="btn" type="submit">Create event</button></form>`,
   });
 }
 
-async function createEvent(req, env, user) {
-  const f = await form(req);
+function eventFields(e) {
+  const v = k => esc(e[k] || '');
+  return `<div class="field"><label class="l" for="name">Event name</label><input class="inp" id="name" name="name" required placeholder="Spring Summit 2027" value="${v('name')}"></div>
+<div class="grid2"><div class="field"><label class="l" for="s">Starts</label><input class="inp" id="s" name="starts_on" type="date" value="${v('starts_on')}"></div><div class="field"><label class="l" for="en">Ends</label><input class="inp" id="en" name="ends_on" type="date" value="${v('ends_on')}"></div></div>
+<div class="grid2"><div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="City or venue" value="${v('venue')}"></div><div class="field"><label class="l" for="c">Badge colour</label><input class="inp" id="c" name="color" type="color" value="${v('color') || '#FE1B04'}" style="padding:4px"></div></div>
+<div class="navhead" style="color:var(--muted);padding:6px 0 10px">Company hosting the event</div>
+<div class="grid2"><div class="field"><label class="l" for="hc">Company name</label><input class="inp" id="hc" name="host_company" placeholder="Northwind Inc." value="${v('host_company')}"></div><div class="field"><label class="l" for="hw">Website / domain name</label><input class="inp" id="hw" name="host_website" placeholder="northwind.com" value="${v('host_website')}"></div></div>
+<div class="grid2"><div class="field"><label class="l" for="hf">Contact first name</label><input class="inp" id="hf" name="host_first_name" value="${v('host_first_name')}"></div><div class="field"><label class="l" for="hn">Contact last name</label><input class="inp" id="hn" name="host_last_name" value="${v('host_last_name')}"></div></div>
+<div class="field"><label class="l" for="hl">Company LinkedIn page</label><input class="inp" id="hl" name="host_linkedin" placeholder="https://www.linkedin.com/company/northwind" value="${v('host_linkedin')}"></div>`;
+}
+
+// Validates and normalises the event form. Returns { error } or { values }.
+function eventValues(f) {
   const name = clip(f.name, 120);
-  if (!name) return go('/app/events', '', 'Give the event a name.');
+  if (!name) return { error: 'Give the event a name.' };
+  const site = f.host_website ? normUrl(f.host_website) : '';
+  if (f.host_website && !site) return { error: 'That website does not look right.' };
+  const li = f.host_linkedin ? normUrl(f.host_linkedin) : '';
+  if (f.host_linkedin && !/^https:\/\/([\w-]+\.)?linkedin\.com\//i.test(li)) return { error: 'The company LinkedIn page should be a linkedin.com link.' };
+  const domain = site ? new URL(site).hostname.replace(/^www\./, '') : '';
+  return { values: { name, starts_on: clip(f.starts_on, 10), ends_on: clip(f.ends_on, 10), venue: clip(f.venue, 120), color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#FE1B04',
+    host_company: clip(f.host_company, 120), host_first_name: clip(f.host_first_name, 60), host_last_name: clip(f.host_last_name, 60), host_website: site, host_domain: domain, host_linkedin: li } };
+}
+
+async function updateEvent(req, env, id) {
+  const r = eventValues(await form(req));
+  if (r.error) return go('/app/events/' + id, '', r.error);
+  const x = r.values;
+  await env.DB.prepare('UPDATE events SET name=?, starts_on=?, ends_on=?, venue=?, color=?, host_company=?, host_first_name=?, host_last_name=?, host_website=?, host_domain=?, host_linkedin=? WHERE id = ?')
+    .bind(x.name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, id).run();
+  return go('/app/events/' + id, 'Event details saved.');
+}
+
+async function createEvent(req, env, user) {
+  const r = eventValues(await form(req));
+  if (r.error) return go('/app/events', '', r.error);
+  const x = r.values, name = x.name;
   let slug = slugify(name);
   if (await env.DB.prepare('SELECT 1 FROM events WHERE slug = ?').bind(slug).first()) slug += '-' + randomId(4);
   const id = 'e' + randomId(10);
-  const color = /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#FE1B04';
-  await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-    .bind(id, slug, name, clip(f.starts_on, 10), clip(f.ends_on, 10), clip(f.venue, 120), color, user.id, now()).run();
+  await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, host_company, host_first_name, host_last_name, host_website, host_domain, host_linkedin, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, slug, name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, user.id, now()).run();
   return go('/app/events/' + id, 'Event created. Upload your participants below.');
 }
 
 const CATS = ['Attendee', 'Exhibitor', 'Sponsor', 'Staff'];
+// Roles: member (own events), staff (participants + badges of every event), admin (everything, incl. users).
+const ROLES = ['member', 'staff', 'admin'];
+const ROLE_LABEL = { member: 'Member', staff: 'Staff', admin: 'Admin' };
+const seesAll = u => u.role === 'admin' || u.role === 'staff';
 
 async function eventPage(env, user, url, e) {
   const id = e.id;
@@ -279,7 +313,8 @@ async function eventPage(env, user, url, e) {
   const f = (name, label, type = 'text', req = false) => `<div class="field"><label class="l" for="a_${name}">${label}</label><input class="inp" id="a_${name}" name="${name}" type="${type}"${req ? ' required' : ''}></div>`;
   return appPage({
     title: e.name, user, active: 'event',
-    body: `${flash(url)}<div class="head spread"><div><div class="small"><a href="/app/events">Events</a></div><h1>${esc(e.name)}</h1><p class="sub">${esc([[e.starts_on, e.ends_on].filter(Boolean).join(' → '), e.venue].filter(Boolean).join(' · '))}</p></div>
+    body: `${flash(url)}<div class="head spread"><div><div class="small"><a href="/app/events">Events</a></div><h1>${esc(e.name)}</h1><p class="sub">${esc([[e.starts_on, e.ends_on].filter(Boolean).join(' → '), e.venue].filter(Boolean).join(' · '))}</p>
+${e.host_company || e.host_domain || e.host_linkedin || e.host_first_name || e.host_last_name ? `<p class="sub">Hosted by <b>${esc(e.host_company || e.host_domain)}</b>${e.host_first_name || e.host_last_name ? ` · contact ${esc([e.host_first_name, e.host_last_name].filter(Boolean).join(' '))}` : ''}${e.host_website ? ` · <a href="${esc(e.host_website)}" target="_blank" rel="noopener">${esc(e.host_domain)}</a>` : ''}${e.host_linkedin ? ` · <a href="${esc(e.host_linkedin)}" target="_blank" rel="noopener">LinkedIn page</a>` : ''}</p>` : ''}</div>
 <div class="row">${rows.length ? `<a class="btn" href="/app/events/${esc(id)}/badges" target="_blank">Print all ${rows.length} badges</a><a class="btn ghost sm" href="/app/events/${esc(id)}/attendees.csv">Attendees CSV</a>` : ''}</div></div>
 ${rows.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Name</th><th>Company</th><th>Category</th><th>LinkedIn</th><th></th></tr></thead><tbody>${rows.map(a => `<tr>
 <td><b>${esc(a.name)}</b><div class="small muted">${esc(a.title)}${a.email ? ' · ' + esc(a.email) : ''}</div></td><td>${esc(a.company)}</td><td><span class="pill">${esc(a.category)}</span></td>
@@ -288,7 +323,7 @@ ${rows.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead
 <form method="post" action="/app/events/${esc(id)}/attendees/${esc(a.id)}/delete" style="display:inline" onsubmit="return confirm('Remove ${esc(a.name).replace(/'/g, '')}?')"> · <button class="small" style="border:0;background:none;color:var(--red);cursor:pointer;padding:0">Remove</button></form></td></tr>`).join('')}</tbody></table></div>` : '<div class="notice" style="margin-bottom:20px">No participants yet. Upload your list or add them one by one.</div>'}
 <div class="grid2" style="gap:16px;align-items:start">
 <form class="card" method="post" action="/app/events/${esc(id)}/attendees"><h2 style="margin-bottom:14px">Add an attendee</h2>
-${f('name', 'Full name', 'text', true)}<div class="grid2">${f('title', 'Title')}${f('company', 'Company')}</div><div class="grid2">${f('email', 'Email', 'email')}${f('phone', 'Phone', 'tel')}</div>${f('linkedin_url', 'LinkedIn URL', 'url')}
+<div class="grid2">${f('first_name', 'First name', 'text', true)}${f('last_name', 'Last name')}</div><div class="grid2">${f('title', 'Title')}${f('company', 'Company')}</div><div class="grid2">${f('email', 'Email', 'email')}${f('phone', 'Phone', 'tel')}</div>${f('linkedin_url', 'LinkedIn URL', 'url')}
 <div class="field"><label class="l" for="a_cat">Category</label><select class="inp" id="a_cat" name="category">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
 <button class="btn" type="submit">Add attendee</button></form>
 <form class="card" method="post" action="/app/events/${esc(id)}/import"><h2 style="margin-bottom:6px">Upload your participants</h2>
@@ -298,7 +333,8 @@ ${f('name', 'Full name', 'text', true)}<div class="grid2">${f('title', 'Title')}
 <textarea class="inp" id="csvtext" name="csv" style="min-height:200px" placeholder="Name,Title,Company,Email,LinkedIn,Category&#10;Alex Morgan,VP Partnerships,Northwind,alex@northwind.com,linkedin.com/in/alexmorgan,Exhibitor"></textarea>
 <button class="btn" type="submit" style="margin-top:12px">Import participants</button></form>
 </div>
-<form method="post" action="/app/events/${esc(id)}/delete" style="margin-top:28px" onsubmit="return confirm('Delete this event and all its attendees and badges? This cannot be undone.')"><button class="btn danger sm">Delete event</button></form>`,
+<details class="card" style="margin-top:20px;max-width:760px"${url.searchParams.get('edit') ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Edit event details and host company</summary><form method="post" action="/app/events/${esc(id)}" style="margin-top:16px">${eventFields(e)}<button class="btn" type="submit">Save event details</button></form></details>
+${user.role === 'staff' && e.created_by !== user.id ? '' : `<form method="post" action="/app/events/${esc(id)}/delete" style="margin-top:28px" onsubmit="return confirm('Delete this event and all its attendees and badges? This cannot be undone.')"><button class="btn danger sm">Delete event</button></form>`}`,
   });
 }
 
@@ -314,7 +350,8 @@ async function insertAttendee(env, eventId, a) {
 
 async function addAttendee(req, env, id) {
   const f = await form(req);
-  if (!clip(f.name)) return go('/app/events/' + id, '', 'Name is required.');
+  if (!f.name) f.name = [f.first_name, f.last_name].map(x => clip(x, 60)).filter(Boolean).join(' ');
+  if (!clip(f.name)) return go('/app/events/' + id, '', 'First name is required.');
   const li = f.linkedin_url ? normLinkedIn(f.linkedin_url) : '';
   if (f.linkedin_url && !li) return go('/app/events/' + id, '', 'That LinkedIn URL does not look right.');
   await insertAttendee(env, id, { ...f, linkedin_url: li });
@@ -367,11 +404,11 @@ async function eventBadges(env, e, origin) {
 }
 
 async function singleBadge(env, user, token, origin) {
-  if (token === user.card_token) return html(badgesSheet('My badge', [badgeHtml({ ...user, category: user.role === 'admin' ? 'Organizer' : 'Attendee' }, null, origin)]));
+  if (token === user.card_token) return html(badgesSheet('My badge', [badgeHtml({ ...user, category: user.role === 'admin' ? 'Organizer' : user.role === 'staff' ? 'Staff' : 'Attendee' }, null, origin)]));
   const a = await env.DB.prepare('SELECT * FROM attendees WHERE card_token = ?').bind(token).first();
   if (!a) return null;
   const e = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(a.event_id).first();
-  if (user.role !== 'admin' && e?.created_by !== user.id) return forbidden();
+  if (!seesAll(user) && e?.created_by !== user.id) return forbidden();
   return html(badgesSheet(`Badge · ${a.name}`, [badgeHtml(a, e, origin)]));
 }
 
@@ -383,16 +420,16 @@ async function adminPage(env, user, url, created) {
     body: `${flash(url)}${created || ''}<div class="head"><h1>Users</h1><p class="sub">Create accounts for attendees, staff and other organizers.</p></div>
 <div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Contacts</th><th>Last sign-in</th><th></th></tr></thead><tbody>${users.map(u => `<tr>
 <td><div class="row" style="flex-wrap:nowrap">${avatar(u.name, u.li_picture)}<div><b>${esc(u.name || '—')}</b><div class="small muted">${esc(u.email || (u.id === 'owner' ? 'built-in owner' : ''))}${u.li_sub ? ' · LinkedIn' : ''}</div></div></div></td>
-<td><span class="pill${u.role === 'admin' ? ' red' : ''}">${u.role === 'admin' ? 'Admin' : 'Member'}</span></td>
+<td><span class="pill${u.role === 'admin' ? ' red' : u.role === 'staff' ? ' green' : ''}">${ROLE_LABEL[u.role] || 'Member'}</span></td>
 <td>${u.active ? '<span class="pill green">Active</span>' : '<span class="pill">Deactivated</span>'}${u.must_change ? ' <span class="pill">Invited</span>' : ''}</td>
 <td class="mono">${u.n}</td><td class="small muted">${esc((u.last_login || '').slice(0, 16).replace('T', ' '))}</td>
 <td>${u.id === 'owner' || u.id === user.id ? '' : `<form method="post" action="/app/admin/users/${esc(u.id)}" class="row" style="gap:6px;flex-wrap:nowrap">
-<select class="inp" name="action" style="height:34px;font-size:13px;width:auto"><option value="">Choose…</option>${u.email ? '<option value="reset">Reset password</option>' : ''}<option value="${u.role === 'admin' ? 'member' : 'admin'}">Make ${u.role === 'admin' ? 'member' : 'admin'}</option><option value="${u.active ? 'deactivate' : 'activate'}">${u.active ? 'Deactivate' : 'Reactivate'}</option><option value="delete">Delete</option></select>
+<select class="inp" name="action" style="height:34px;font-size:13px;width:auto"><option value="">Choose…</option>${u.email ? '<option value="reset">Reset password</option>' : ''}${['member', 'staff', 'admin'].filter(r => r !== (u.role || 'member')).map(r => `<option value="${r}">Make ${ROLE_LABEL[r].toLowerCase()}</option>`).join('')}<option value="${u.active ? 'deactivate' : 'activate'}">${u.active ? 'Deactivate' : 'Reactivate'}</option><option value="delete">Delete</option></select>
 <button class="btn ghost sm" type="submit">Apply</button></form>`}</td></tr>`).join('')}</tbody></table></div>
 <form class="card" method="post" action="/app/admin/users" style="max-width:640px"><h2 style="margin-bottom:14px">New user</h2>
 <div class="grid2"><div class="field"><label class="l" for="n">Name</label><input class="inp" id="n" name="name" required></div><div class="field"><label class="l" for="em">Email</label><input class="inp" id="em" name="email" type="email" required></div></div>
 <div class="grid2"><div class="field"><label class="l" for="ti">Title</label><input class="inp" id="ti" name="title"></div><div class="field"><label class="l" for="co">Company</label><input class="inp" id="co" name="company"></div></div>
-<div class="field"><label class="l" for="ro">Role</label><select class="inp" id="ro" name="role"><option value="member">Member (scan, contacts, own card)</option><option value="admin">Admin (also events, badges and users)</option></select></div>
+<div class="field"><label class="l" for="ro">Role</label><select class="inp" id="ro" name="role"><option value="member">Member (scan, contacts, own card, own events)</option><option value="staff">Staff (also participants and badges of every event)</option><option value="admin">Admin (also delete events and manage users)</option></select></div>
 <p class="muted small">They get a temporary password${env.RESEND_API_KEY ? ' by email' : ''} and choose their own at first sign-in. They can also sign in with LinkedIn using the same email.</p>
 <button class="btn" type="submit">Create user</button></form>`,
   });
@@ -418,7 +455,7 @@ async function createUser(req, env, user, url, origin) {
   if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return go('/app/admin', '', 'A user with that email already exists.');
   const pw = tempPassword();
   const name = clip(f.name, 120);
-  const u = await newUser(env, { email, name, role: f.role === 'admin' ? 'admin' : 'member', password: pw, mustChange: 1 });
+  const u = await newUser(env, { email, name, role: ROLES.includes(f.role) ? f.role : 'member', password: pw, mustChange: 1 });
   await env.DB.prepare('UPDATE users SET title = ?, company = ? WHERE id = ?').bind(clip(f.title), clip(f.company), u.id).run();
   await env.DB.prepare('UPDATE attendees SET user_id = ? WHERE email = ? AND user_id IS NULL').bind(u.id, email).run();
   const mailed = await sendEmail(env, email, 'Your QRNetworking account',
@@ -439,9 +476,9 @@ async function userAction(req, env, user, url, id, origin) {
       const mailed = await sendEmail(env, u.email, 'Your QRNetworking password was reset', `Hi,\n\nYour QRNetworking password was reset.\n\nSign in: ${origin}/login\nTemporary password: ${pw}\n\nQRNetworking by Gershon.AI`);
       return html(await adminPage(env, user, url, tempBox(u.name, u.email, pw, mailed)));
     }
-    case 'admin': case 'member':
+    case 'admin': case 'member': case 'staff':
       await env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(f.action, id).run();
-      return go('/app/admin', `${u.name || u.email} is now ${f.action === 'admin' ? 'an admin' : 'a member'}.`);
+      return go('/app/admin', `${u.name || u.email} is now ${f.action === 'admin' ? 'an admin' : f.action === 'staff' ? 'staff' : 'a member'}.`);
     case 'deactivate':
       await env.DB.prepare('UPDATE users SET active = 0, sv = sv + 1 WHERE id = ?').bind(id).run();
       return go('/app/admin', `${u.name || u.email} is deactivated and signed out.`);
@@ -484,8 +521,9 @@ export async function appRoutes(req, env, url, user, origin) {
     const id = mm[1], sub = mm[2] || '';
     const ev = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(id).first();
     if (!ev) return null;
-    if (!admin && ev.created_by !== user.id) return forbidden();
-    if (!sub) return html(await eventPage(env, user, url, ev));
+    if (!seesAll(user) && ev.created_by !== user.id) return forbidden();
+    const owns = admin || ev.created_by === user.id;
+    if (!sub) return m === 'POST' ? updateEvent(req, env, id) : html(await eventPage(env, user, url, ev));
     if (sub === '/badges') return eventBadges(env, ev, origin);
     if (sub === '/attendees' && m === 'POST') return addAttendee(req, env, id);
     if (sub === '/import' && m === 'POST') return importAttendees(req, env, id);
@@ -498,6 +536,7 @@ export async function appRoutes(req, env, url, user, origin) {
       return go('/app/events/' + id, 'Attendee removed.');
     }
     if (sub === '/delete' && m === 'POST') {
+      if (!owns) return forbidden();
       await env.DB.batch([env.DB.prepare('DELETE FROM attendees WHERE event_id = ?').bind(id), env.DB.prepare('DELETE FROM events WHERE id = ?').bind(id)]);
       return go('/app/events', 'Event deleted.');
     }
