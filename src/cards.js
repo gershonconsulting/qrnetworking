@@ -135,12 +135,16 @@ export function parseScan(raw, origin = '') {
     return out;
   }
 
-  // Trade-show badge links (from the original QRNetworking app, CES 2026):
-  // https://l4e.us/AKL/19645/LASTNAME/FIRSTNAME/COMPANY-NAME
-  const l4e = text.match(/^https?:\/\/(?:www\.)?l4e\.us\/(.+)$/i);
-  if (l4e) {
-    const seg = l4e[1].split(/[?#]/)[0].split('/').filter(Boolean).map(s => decodeURIComponent(s));
-    if (seg.length >= 5) {
+  // Trade-show badge links (original QRNetworking app, CES 2026 and NRF 2026 used the same parser):
+  // https://l4e.us/AKL/19645/LASTNAME/FIRSTNAME/COMPANY-NAME  -> the last 3 path segments are LAST / FIRST / COMPANY.
+  // Accepted on l4e.us, and on any other host when the URL has 5+ path segments and the last 3 are upper-case name words.
+  const badge = text.match(/^https?:\/\/([^/?#]+)\/([^?#]+)/i);
+  if (badge) {
+    let seg = [];
+    try { seg = badge[2].split('/').filter(Boolean).map(s => decodeURIComponent(s.replace(/\+/g, ' '))); } catch {}
+    const nameLike = s => /^[\p{Lu}0-9][\p{Lu}0-9 .'&_-]*$/u.test(s) && /\p{L}/u.test(s);
+    const l4e = /(^|\.)l4e\.us$/i.test(badge[1]);
+    if (seg.length >= 5 && (l4e || seg.slice(-3).every(nameLike))) {
       const cap = w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '';
       const words = s => s.split(/[-_ ]+/).filter(Boolean).map(cap).join(' ');
       const [last, first, company] = seg.slice(-3);

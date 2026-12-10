@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-10)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.8.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.8.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0005 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -19,14 +19,14 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.7.0 Promotional code on New event (optional, validated). GERSHONFRIEND = free. Admin manages codes (add, % off, on/off) under Users
 - ✅ v1.8.0 Pricing page /pricing (Olivier 2026-12-10): per event, free ≤25 participants, $99 ≤100, $249 ≤300, $599 ≤1,000, quote above
 - ❌ Stripe payments: waiting on Charles (docs/stripe-setup.md: products with lookup keys qrn_event_100/300/1000, restricted key + webhook secret as Worker secrets STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET, webhook /stripe/webhook). Then build Checkout + webhook + participant limits
-- ✅ Tests: npm test 9/9, e2e 87/87 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 10/10, e2e 87/87 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
 - ✅ Secrets APP_PASSWORD, LINKEDIN_CLIENT_SECRET set by Olivier (2026-12-10)
 - ✅ qrnetworking.com zone moved to Cloudflare (mail records kept); custom domains www + apex on the Worker (2026-12-10)
 - ✅ LinkedIn app redirect URLs: www.qrnetworking.com/callback + qrnetworking.oattia.workers.dev/callback (sign-in from workers.dev returns there)
-- ✅ From the original Flutter app (zip from Olivier, 2026-12-10): CES badge links (l4e.us/…/LAST/FIRST/COMPANY) parsed on scan; follow-up email "Met at <event>" with the QRNetworking.com line
+- ✅ From the original Flutter app (zip from Olivier, 2026-12-10): CES + NRF badge links parsed on scan: URL path …/EVENT/ID/LASTNAME/FIRSTNAME/COMPANY (l4e.us, or any host when the last 3 segments are upper-case names; same rule as the original CES and NRF_RetailConnect apps); follow-up email "Met at <event>" with the QRNetworking.com line
 - ❌ Not ported (on purpose): guessed emails/LinkedIn URLs with "accuracy" scores (they were invented, not verified), Firebase Analytics. Mobile app = later (Olivier: web first)
 - ❌ The original Flutter code hard-codes the old LinkedIn client secret: it is not committed here; rotate it
 - ❌ Optional: RESEND_API_KEY + verified sending domain for invite emails

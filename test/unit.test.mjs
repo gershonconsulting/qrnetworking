@@ -61,3 +61,12 @@ test('brand colours from a website', () => {
   assert.ok(c.includes('#e4002b') && c.includes('#008060'));
   assert.ok(!c.includes('#ffffff') && !c.includes('#f7f7f7') && !c.includes('#333333'));
 });
+
+test('trade-show badge links on other hosts (NRF format) and no false positives', () => {
+  const p = parseScan('https://badges.example-reg.com/NRF26/88231/SMITH/JANE/ACME-RETAIL-GROUP');
+  assert.equal(p.name, 'Jane Smith');
+  assert.equal(p.company, 'Acme Retail Group');
+  const q = parseScan('https://www.example.com/blog/2026/01/my-post/comments');
+  assert.notEqual(q.name, 'My-post Blog');
+  assert.equal(q.website, 'https://www.example.com/blog/2026/01/my-post/comments');
+});
