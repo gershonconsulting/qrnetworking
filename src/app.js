@@ -3,6 +3,7 @@ import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, nor
 import { appPage, avatar, flash, modeSwitch } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { sessionCookie, newUser, LI_ICON } from './auth.js';
+import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
 const go = (path, m, e) => redirect(path + (m ? (path.includes('?') ? '&' : '?') + 'm=' + encodeURIComponent(m) : '') + (e ? (path.includes('?') || m ? '&' : '?') + 'e=' + encodeURIComponent(e) : ''));
 const forbidden = () => html('Forbidden', 403);
@@ -282,7 +283,7 @@ async function eventsPage(env, user, url) {
     title: 'Events', user, active: 'event',
     body: `${flash(url)}<div class="head"><h1>My events</h1><p class="sub">Create your event, upload your participants, print their QR badges. Any event: trade show, conference, meetup, gala.</p></div>
 ${evs.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Event</th><th>Host</th><th>Dates</th><th>Venue</th><th>Attendees</th></tr></thead><tbody>${evs.map(e => `<tr><td><a href="/app/events/${esc(e.id)}"><b>${esc(e.name)}</b></a></td><td class="small">${esc(e.host_company || e.host_domain)}</td><td class="small">${esc([e.starts_on, e.ends_on].filter(Boolean).join(' → '))}</td><td class="small">${esc(e.venue)}</td><td class="mono">${e.n}</td></tr>`).join('')}</tbody></table></div>` : ''}
-<form class="card" method="post" action="/app/events" style="max-width:760px"><h2 style="margin-bottom:14px">New event</h2>
+<form class="card" method="post" action="/app/events" enctype="multipart/form-data" style="max-width:760px"><h2 style="margin-bottom:14px">New event</h2>
 ${eventFields({})}
 <button class="btn" type="submit">Create event</button></form>`,
   });
@@ -292,7 +293,11 @@ function eventFields(e) {
   const v = k => esc(e[k] || '');
   return `<div class="field"><label class="l" for="name">Event name</label><input class="inp" id="name" name="name" required placeholder="Spring Summit 2027" value="${v('name')}"></div>
 <div class="grid2"><div class="field"><label class="l" for="s">Starts</label><input class="inp" id="s" name="starts_on" type="date" value="${v('starts_on')}"></div><div class="field"><label class="l" for="en">Ends</label><input class="inp" id="en" name="ends_on" type="date" value="${v('ends_on')}"></div></div>
-<div class="grid2"><div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="City or venue" value="${v('venue')}"></div><div class="field"><label class="l" for="c">Badge colour</label><input class="inp" id="c" name="color" type="color" value="${v('color') || '#FE1B04'}" style="padding:4px"></div></div>
+<div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="City or venue" value="${v('venue')}"></div>
+<div class="navhead" style="color:var(--muted);padding:6px 0 10px">Badge design</div>
+<div class="grid2"><div class="field"><label class="l" for="bf">Badge format</label><select class="inp" id="bf" name="badge_format">${Object.entries(FORMATS).map(([k, f]) => `<option value="${k}"${fmtOf(e) === k ? ' selected' : ''}>${f.label}</option>`).join('')}</select></div>
+<div class="field"><label class="l" for="c">Badge colour</label><div class="row" style="flex-wrap:nowrap"><input class="inp" id="c" name="color" type="color" value="${v('color') || '#FE1B04'}" style="padding:4px;width:64px;flex:none">${['#FE1B04', '#0E1726', '#0A66C2', '#0B5D43', '#6D28D9', '#D97706'].map(c => `<button type="button" title="${c}" onclick="document.getElementById('c').value='${c}'" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #CDD2DA;background:${c};cursor:pointer;flex:none"></button>`).join('')}</div></div></div>
+<div class="field"><label class="l" for="lo">Logo (PNG, JPG, WebP or SVG, up to 300 KB)</label>${e.logo ? `<div class="row" style="margin-bottom:8px"><img src="${e.logo}" alt="Current logo" style="height:44px;max-width:180px;object-fit:contain;border:1px solid var(--line);border-radius:6px;padding:4px;background:#fff"><label class="small"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label></div>` : ''}<input class="inp" id="lo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="padding:8px"></div>
 <div class="navhead" style="color:var(--muted);padding:6px 0 10px">Company hosting the event</div>
 <div class="grid2"><div class="field"><label class="l" for="hc">Company name</label><input class="inp" id="hc" name="host_company" placeholder="Northwind Inc." value="${v('host_company')}"></div><div class="field"><label class="l" for="hw">Website / domain name</label><input class="inp" id="hw" name="host_website" placeholder="northwind.com" value="${v('host_website')}"></div></div>
 <div class="grid2"><div class="field"><label class="l" for="hf">Contact first name</label><input class="inp" id="hf" name="host_first_name" value="${v('host_first_name')}"></div><div class="field"><label class="l" for="hn">Contact last name</label><input class="inp" id="hn" name="host_last_name" value="${v('host_last_name')}"></div></div>
@@ -309,27 +314,36 @@ function eventValues(f) {
   if (f.host_linkedin && !/^https:\/\/([\w-]+\.)?linkedin\.com\//i.test(li)) return { error: 'The company LinkedIn page should be a linkedin.com link.' };
   const domain = site ? new URL(site).hostname.replace(/^www\./, '') : '';
   return { values: { name, starts_on: clip(f.starts_on, 10), ends_on: clip(f.ends_on, 10), venue: clip(f.venue, 120), color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#FE1B04',
+    badge_format: FORMATS[f.badge_format] ? f.badge_format : '4x3',
     host_company: clip(f.host_company, 120), host_first_name: clip(f.host_first_name, 60), host_last_name: clip(f.host_last_name, 60), host_website: site, host_domain: domain, host_linkedin: li } };
 }
 
 async function updateEvent(req, env, id) {
-  const r = eventValues(await form(req));
+  const f = await form(req);
+  const r = eventValues(f);
   if (r.error) return go('/app/events/' + id, '', r.error);
   const x = r.values;
+  const lg = await readLogo(f.logo);
+  if (lg.error) return go('/app/events/' + id, '', lg.error);
+  if (lg.logo || f.remove_logo === '1') await env.DB.prepare('UPDATE events SET logo = ? WHERE id = ?').bind(lg.logo || '', id).run();
+  await env.DB.prepare('UPDATE events SET badge_format = ? WHERE id = ?').bind(x.badge_format, id).run();
   await env.DB.prepare('UPDATE events SET name=?, starts_on=?, ends_on=?, venue=?, color=?, host_company=?, host_first_name=?, host_last_name=?, host_website=?, host_domain=?, host_linkedin=? WHERE id = ?')
     .bind(x.name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, id).run();
   return go('/app/events/' + id, 'Event details saved.');
 }
 
 async function createEvent(req, env, user) {
-  const r = eventValues(await form(req));
+  const f = await form(req);
+  const r = eventValues(f);
   if (r.error) return go('/app/events', '', r.error);
+  const lg = await readLogo(f.logo);
+  if (lg.error) return go('/app/events', '', lg.error);
   const x = r.values, name = x.name;
   let slug = slugify(name);
   if (await env.DB.prepare('SELECT 1 FROM events WHERE slug = ?').bind(slug).first()) slug += '-' + randomId(4);
   const id = 'e' + randomId(10);
-  await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, host_company, host_first_name, host_last_name, host_website, host_domain, host_linkedin, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, slug, name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, user.id, now()).run();
+  await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, host_company, host_first_name, host_last_name, host_website, host_domain, host_linkedin, created_by, created_at, badge_format, logo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, slug, name, x.starts_on, x.ends_on, x.venue, x.color, x.host_company, x.host_first_name, x.host_last_name, x.host_website, x.host_domain, x.host_linkedin, user.id, now(), x.badge_format, lg.logo || '').run();
   return go('/app/events/' + id, 'Event created. Upload your participants below.');
 }
 
@@ -347,7 +361,7 @@ async function eventPage(env, user, url, e) {
     title: e.name, user, active: 'event',
     body: `${flash(url)}<div class="head spread"><div><div class="small"><a href="/app/events">Events</a></div><h1>${esc(e.name)}</h1><p class="sub">${esc([[e.starts_on, e.ends_on].filter(Boolean).join(' → '), e.venue].filter(Boolean).join(' · '))}</p>
 ${e.host_company || e.host_domain || e.host_linkedin || e.host_first_name || e.host_last_name ? `<p class="sub">Hosted by <b>${esc(e.host_company || e.host_domain)}</b>${e.host_first_name || e.host_last_name ? ` · contact ${esc([e.host_first_name, e.host_last_name].filter(Boolean).join(' '))}` : ''}${e.host_website ? ` · <a href="${esc(e.host_website)}" target="_blank" rel="noopener">${esc(e.host_domain)}</a>` : ''}${e.host_linkedin ? ` · <a href="${esc(e.host_linkedin)}" target="_blank" rel="noopener">LinkedIn page</a>` : ''}</p>` : ''}</div>
-<div class="row">${rows.length ? `<a class="btn" href="/app/events/${esc(id)}/badges" target="_blank">Print all ${rows.length} badges</a><a class="btn ghost sm" href="/app/events/${esc(id)}/attendees.csv">Attendees CSV</a>` : ''}</div></div>
+<div class="row"><a class="btn ghost sm" href="/app/events/${esc(id)}/preview" target="_blank">Preview badge design</a>${rows.length ? `<a class="btn" href="/app/events/${esc(id)}/badges" target="_blank">Print all ${rows.length} badges</a><a class="btn ghost sm" href="/app/events/${esc(id)}/attendees.csv">Attendees CSV</a>` : ''}</div></div>
 ${rows.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Name</th><th>Company</th><th>Category</th><th>LinkedIn</th><th></th></tr></thead><tbody>${rows.map(a => `<tr>
 <td><b>${esc(a.name)}</b><div class="small muted">${esc(a.title)}${a.email ? ' · ' + esc(a.email) : ''}</div></td><td>${esc(a.company)}</td><td><span class="pill">${esc(a.category)}</span></td>
 <td>${a.linkedin_url ? `<a href="${esc(a.linkedin_url)}" target="_blank" rel="noopener">Profile</a>` : '<span class="muted small">—</span>'}</td>
@@ -365,7 +379,7 @@ ${rows.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead
 <textarea class="inp" id="csvtext" name="csv" style="min-height:200px" placeholder="Name,Title,Company,Email,LinkedIn,Category&#10;Alex Morgan,VP Partnerships,Northwind,alex@northwind.com,linkedin.com/in/alexmorgan,Exhibitor"></textarea>
 <button class="btn" type="submit" style="margin-top:12px">Import participants</button></form>
 </div>
-<details class="card" style="margin-top:20px;max-width:760px"${url.searchParams.get('edit') ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Edit event details and host company</summary><form method="post" action="/app/events/${esc(id)}" style="margin-top:16px">${eventFields(e)}<button class="btn" type="submit">Save event details</button></form></details>
+<details class="card" style="margin-top:20px;max-width:760px"${url.searchParams.get('edit') ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Edit event details, host company and badge design</summary><form method="post" action="/app/events/${esc(id)}" enctype="multipart/form-data" style="margin-top:16px">${eventFields(e)}<button class="btn" type="submit">Save event details</button></form></details>
 ${user.role === 'staff' && e.created_by !== user.id ? '' : `<form method="post" action="/app/events/${esc(id)}/delete" style="margin-top:28px" onsubmit="return confirm('Delete this event and all its attendees and badges? This cannot be undone.')"><button class="btn danger sm">Delete event</button></form>`}`,
   });
 }
@@ -399,40 +413,10 @@ async function importAttendees(req, env, id) {
   return go('/app/events/' + id, `Imported ${rows.length} attendee${rows.length === 1 ? '' : 's'}.`);
 }
 
-function badgeHtml(a, e, origin) {
-  const color = e?.color || '#FE1B04';
-  return `<div class="bdg"><div class="bt"><span>${esc(e?.name || 'QRNetworking')}</span><span class="by">QRNetworking by Gershon.AI</span></div>
-<div class="bb"><div class="nm">${esc(a.name)}</div><div class="ti">${esc(a.title)}</div><div class="co">${esc(a.company)}</div><div class="q">${qrSvg(origin + '/c/' + a.card_token, { margin: 1 })}</div><div class="hint">Scan to connect</div></div>
-<div class="cat" style="background:${esc(color)}">${esc((a.category || 'Attendee').toUpperCase())}</div></div>`;
-}
-
-const BADGE_CSS = `@page{size:letter;margin:0.5in}
-body{background:#F5F6F8}
-.sheet{display:grid;grid-template-columns:repeat(2,4in);gap:0;justify-content:center;padding:16px}
-.bdg{width:4in;height:3in;border:1px dashed #CDD2DA;background:#fff;display:flex;flex-direction:column;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
-.bt{background:#0E1726;color:#fff;font-size:10pt;padding:6px 12px;display:flex;justify-content:space-between;gap:8px;white-space:nowrap;overflow:hidden}
-.bt .by{color:#FE1B04;font-size:8pt}
-.bb{flex:1;display:grid;grid-template-columns:1fr 1.05in;grid-template-rows:auto auto 1fr auto;column-gap:10px;padding:8px 14px}
-.nm{grid-column:1;font-size:20pt;font-weight:700;line-height:1.05;letter-spacing:-.01em;overflow:hidden}
-.ti{grid-column:1;font-size:10pt;color:#24324A;margin-top:4px}
-.co{grid-column:1;font-size:12pt;font-weight:600;margin-top:2px}
-.q{grid-column:2;grid-row:1/4;align-self:center}.q svg{width:1.05in;height:1.05in;display:block}
-.hint{grid-column:2;font-size:7pt;color:#556070;text-align:center}
-.cat{color:#fff;text-align:center;font-weight:700;letter-spacing:.12em;font-size:12pt;padding:5px}
-.bar{display:flex;gap:10px;justify-content:center;padding:16px}
-@media print{body{background:#fff}.sheet{padding:0}.bar{display:none}.bdg{border-color:#E3E6EB}}`;
-
-function badgesSheet(title, badges) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&display=swap" rel="stylesheet"><style>body{margin:0;font-family:Geist,system-ui,sans-serif;color:#0E1726}${BADGE_CSS}
-.btn{height:40px;padding:0 16px;border:0;border-radius:8px;background:#FE1B04;color:#fff;font:inherit;font-weight:600;cursor:pointer}</style></head>
-<body><div class="bar"><button class="btn" onclick="print()">Print badges</button><span style="align-self:center;color:#556070;font-size:13px">4 × 3 in badges, 6 per letter page. Cut along the dashed lines.</span></div><div class="sheet">${badges.join('')}</div></body></html>`;
-}
-
 async function eventBadges(env, e, origin) {
   const id = e.id;
   const rows = (await env.DB.prepare('SELECT * FROM attendees WHERE event_id = ? ORDER BY name COLLATE NOCASE').bind(id).all()).results;
-  return html(badgesSheet(`Badges · ${e.name}`, rows.map(a => badgeHtml(a, e, origin))));
+  return html(badgesSheet(`Badges · ${e.name}`, rows.map(a => badgeHtml(a, e, origin)), e));
 }
 
 async function singleBadge(env, user, token, origin) {
@@ -441,7 +425,7 @@ async function singleBadge(env, user, token, origin) {
   if (!a) return null;
   const e = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(a.event_id).first();
   if (!seesAll(user) && e?.created_by !== user.id) return forbidden();
-  return html(badgesSheet(`Badge · ${a.name}`, [badgeHtml(a, e, origin)]));
+  return html(badgesSheet(`Badge · ${a.name}`, [badgeHtml(a, e, origin)], e));
 }
 
 // ---------------- users (admin) ----------------
@@ -558,6 +542,7 @@ export async function appRoutes(req, env, url, user, origin) {
     const owns = admin || ev.created_by === user.id;
     if (!sub) return m === 'POST' ? updateEvent(req, env, id) : html(await eventPage(env, user, url, ev));
     if (sub === '/badges') return eventBadges(env, ev, origin);
+    if (sub === '/preview') return html(badgesSheet(`Badge preview · ${ev.name}`, ['Attendee', 'Exhibitor', 'Sponsor', 'Staff'].map((c, i) => badgeHtml({ name: ['Alexandra Morgan', 'Sam Lee', 'Jordan Rivera-Smith', 'Kim Park'][i], title: ['VP Partnerships', 'Founder & CEO', 'Head of Marketing', 'Event Staff'][i], company: ['Northwind Traders', 'Globex', 'Initech Solutions', ev.host_company || 'QRNetworking'][i], category: c, card_token: 'demo' }, ev, origin)), ev));
     if (sub === '/attendees' && m === 'POST') return addAttendee(req, env, id);
     if (sub === '/import' && m === 'POST') return importAttendees(req, env, id);
     if (sub === '/attendees.csv') {

@@ -7,10 +7,11 @@ const ok = (c, name, extra = '') => { if (c) { pass++; console.log('  ✓', name
 
 function agent() {
   const jar = {};
-  return async function req(path, { method = 'GET', form, headers = {} } = {}) {
+  return async function req(path, { method = 'GET', form, multipart, headers = {} } = {}) {
     const h = { ...headers, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') };
     let body;
     if (form) { body = new URLSearchParams(form); h['content-type'] = 'application/x-www-form-urlencoded'; }
+    if (multipart) body = multipart;
     const r = await fetch(BASE + path, { method, headers: h, body, redirect: 'manual' });
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1); }
     const text = await r.text();
@@ -52,12 +53,20 @@ r = await owner(`/app/events/${eventId}`);
 ok(r.text.includes('Ana Silva') && r.text.includes('Foo, Ltd') && r.text.includes('Sam Speaker'), 'event page lists attendees');
 const tokens = [...r.text.matchAll(/\/app\/badge\/([a-z0-9]+)/g)].map(m => m[1]);
 ok(tokens.length === 3, '3 badge links');
-r = await owner(`/app/events/${eventId}/badges`); ok(r.status === 200 && (r.text.match(/class="bdg"/g) || []).length === 3 && r.text.includes('EXHIBITOR'), 'badge sheet with 3 badges');
+r = await owner(`/app/events/${eventId}/badges`); ok(r.status === 200 && (r.text.match(/class="bdg /g) || []).length === 3 && r.text.includes('EXHIBITOR'), 'badge sheet with 3 badges');
 r = await owner(`/app/events/${eventId}`); ok(r.text.includes('Hosted by <b>Northwind Inc.</b>') && r.text.includes('contact Nora North') && r.text.includes('>northwind.test</a>') && r.text.includes('https://linkedin.com/company/northwind'), 'host company, contact, domain, LinkedIn page shown');
 r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test Expo 2027', host_company: 'Northwind Inc.', host_linkedin: 'https://example.com/x' } }); ok(r.loc.includes('LinkedIn'), 'non-LinkedIn company page refused');
 r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test Expo 2027', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_website: 'northwind.test' } }); ok(r.loc.includes('saved'), 'event details edited');
 r = await owner('/app/manage'); ok(r.status === 200 && r.text.includes('Event manager dashboard') && r.text.includes('Test Expo 2027') && r.text.includes('Badge scans'), 'event manager dashboard');
 r = await owner('/app'); ok(r.text.includes('As a user') && r.text.includes('As event manager'), 'user dashboard with mode switch');
+r = await owner(`/app/events/${eventId}/badges`); ok(r.text.includes('class="bdg f4x3"') && r.text.includes('class="fn">Sam<') && r.text.includes('class="ln">Speaker<'), 'default 4x3 badge, first name on its own line');
+{ const fd = new FormData(); for (const [k, v] of Object.entries({ name: 'Test Expo 2027', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_website: 'northwind.test', color: '#0A66C2', badge_format: '4x6' })) fd.append(k, v);
+  fd.append('logo', new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>'], { type: 'image/svg+xml' }), 'logo.svg');
+  r = await owner(`/app/events/${eventId}`, { method: 'POST', multipart: fd }); ok(r.loc.includes('saved'), 'badge design saved with logo upload', r.loc); }
+r = await owner(`/app/events/${eventId}/badges`); ok(r.text.includes('class="bdg f4x6"') && r.text.includes('--c:#0A66C2') && r.text.includes('src="data:image/svg+xml;base64,'), 'badges use 4x6 format, colour and logo');
+r = await owner(`/app/events/${eventId}/preview`); ok((r.text.match(/class="bdg f4x6"/g) || []).length === 4 && r.text.includes('SPONSOR'), 'badge preview with 4 categories');
+{ const fd = new FormData(); fd.append('name', 'Test Expo 2027'); fd.append('badge_format', 'cr80'); fd.append('logo', new Blob(['x'], { type: 'text/html' }), 'x.html');
+  r = await owner(`/app/events/${eventId}`, { method: 'POST', multipart: fd }); ok(r.loc.includes('PNG'), 'non-image logo refused'); }
 r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('text/csv') && r.text.includes('Badge link'), 'attendees CSV');
 
 console.log('staff');
@@ -69,7 +78,7 @@ await staff('/login', { method: 'POST', form: { email: semail, password: stemp }
 await staff('/app/profile', { method: 'POST', form: { what: 'password', password: 'staff-password-123' } });
 r = await staff('/app/events'); ok(r.status === 200 && r.text.includes('Test Expo 2027'), 'staff sees every event');
 r = await staff(`/app/events/${eventId}/attendees`, { method: 'POST', form: { name: 'Stella Staffadded', category: 'Staff' } }); ok(r.loc.includes('Added'), 'staff adds a participant');
-r = await staff(`/app/events/${eventId}/badges`); ok((r.text.match(/class="bdg"/g) || []).length === 4, 'staff prints badges');
+r = await staff(`/app/events/${eventId}/badges`); ok((r.text.match(/class="bdg /g) || []).length === 4, 'staff prints badges');
 r = await staff(`/app/events/${eventId}`); ok(!r.text.includes('Delete event'), 'staff has no delete-event button');
 r = await staff(`/app/events/${eventId}/delete`, { method: 'POST' }); ok(r.status === 403, 'staff cannot delete the event');
 r = await staff('/app/admin'); ok(r.status === 403, 'staff cannot open users');
@@ -89,7 +98,7 @@ r = await member(`/app/badge/${tokens[0]}`); ok(r.status === 403, 'member cannot
 r = await member('/app/events', { method: 'POST', form: { name: 'Mia Meetup' } });
 const myEv = (r.loc.match(/\/app\/events\/(e[a-z0-9]+)/) || [])[1]; ok(myEv, 'member creates own event');
 r = await member(`/app/events/${myEv}/import`, { method: 'POST', form: { csv: 'First name,Last name,Company,Category\nZed,Zero,Zeta,sponsor\nYan,Yu,Ypsi,Speaker\n' } });
-r = await member(`/app/events/${myEv}/badges`); ok((r.text.match(/class="bdg"/g) || []).length === 2 && r.text.includes('SPONSOR') && !r.text.includes('SPEAKER'), 'own badges; unknown category becomes Attendee');
+r = await member(`/app/events/${myEv}/badges`); ok((r.text.match(/class="bdg /g) || []).length === 2 && r.text.includes('SPONSOR') && !r.text.includes('SPEAKER'), 'own badges; unknown category becomes Attendee');
 r = await owner(`/app/events/${myEv}`); ok(r.status === 200, 'admin sees every event');
 r = await member('/app/admin'); ok(r.status === 403, 'member cannot open admin');
 
