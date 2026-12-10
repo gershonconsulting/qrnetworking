@@ -52,3 +52,12 @@ test('helpers', async () => {
   assert.ok(await checkPassword('secret-pass', h.salt, h.hash));
   assert.ok(!(await checkPassword('nope', h.salt, h.hash)));
 });
+
+import { extractColors } from '../src/colors.js';
+test('brand colours from a website', () => {
+  const html = '<meta name="theme-color" content="#0A66C2"><style>:root{--brand-primary:#E4002B} body{color:#333;background:#fff} a{color:#e4002b} .x{color:rgb(0, 128, 96)} .y{color:#f7f7f7}</style>';
+  const c = extractColors(html);
+  assert.equal(c[0], '#0a66c2');
+  assert.ok(c.includes('#e4002b') && c.includes('#008060'));
+  assert.ok(!c.includes('#ffffff') && !c.includes('#f7f7f7') && !c.includes('#333333'));
+});

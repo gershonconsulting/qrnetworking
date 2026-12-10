@@ -3,6 +3,7 @@ import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, nor
 import { appPage, avatar, flash, modeSwitch } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { sessionCookie, newUser, LI_ICON } from './auth.js';
+import { colorsFromWebsite } from './colors.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
 const go = (path, m, e) => redirect(path + (m ? (path.includes('?') ? '&' : '?') + 'm=' + encodeURIComponent(m) : '') + (e ? (path.includes('?') || m ? '&' : '?') + 'e=' + encodeURIComponent(e) : ''));
@@ -296,7 +297,12 @@ function eventFields(e) {
 <div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="City or venue" value="${v('venue')}"></div>
 <div class="navhead" style="color:var(--muted);padding:6px 0 10px">Badge design</div>
 <div class="grid2"><div class="field"><label class="l">Badge format</label><div class="small" style="padding-top:4px">${esc(FORMATS[fmtOf(e)].label)}</div><input type="hidden" name="badge_format" value="${fmtOf(e)}"></div>
-<div class="field"><label class="l" for="c">Badge colour</label><div class="row" style="flex-wrap:nowrap"><input class="inp" id="c" name="color" type="color" value="${v('color') || '#FE1B04'}" style="padding:4px;width:64px;flex:none">${['#FE1B04', '#0E1726', '#0A66C2', '#0B5D43', '#6D28D9', '#D97706'].map(c => `<button type="button" title="${c}" onclick="document.getElementById('c').value='${c}'" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #CDD2DA;background:${c};cursor:pointer;flex:none"></button>`).join('')}</div></div></div>
+<div class="field"><label class="l" for="c">Badge colour</label><div class="row" style="flex-wrap:nowrap"><input class="inp" id="c" name="color" type="color" value="${v('color') || '#FE1B04'}" style="padding:4px;width:64px;flex:none">${['#FE1B04', '#0E1726', '#0A66C2', '#0B5D43', '#6D28D9', '#D97706'].map(c => `<button type="button" title="${c}" onclick="document.getElementById('c').value='${c}'" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #CDD2DA;background:${c};cursor:pointer;flex:none"></button>`).join('')}</div>
+<div style="margin-top:8px"><button type="button" class="btn ghost sm" onclick="qnSuggest(this)">Suggest colours from the company website</button><div class="row qnsw" style="margin-top:8px;gap:6px"></div></div></div></div>
+<script>function qnSuggest(b){var f=b.form,w=f.querySelector('[name=host_website]').value.trim(),box=b.nextElementSibling;if(!w){box.innerHTML='<span class="small muted">Enter the company website above first.</span>';return;}box.innerHTML='<span class="small muted">Reading '+w.replace(/</g,'')+'…</span>';
+fetch('/app/colors?url='+encodeURIComponent(w)).then(function(r){return r.json()}).then(function(d){if(!d.colors){box.innerHTML='<span class="small" style="color:#B42318">'+(d.error||'No colours found.')+'</span>';return;}
+box.innerHTML='<span class="small muted">From the website, click to use:</span>'+d.colors.map(function(c){return '<button type="button" title="'+c+'" data-c="'+c+'" style="width:32px;height:32px;border-radius:8px;border:2px solid #fff;box-shadow:0 0 0 1px #CDD2DA;background:'+c+';cursor:pointer"></button>'}).join('');
+box.querySelectorAll('button').forEach(function(x){x.onclick=function(){f.querySelector('[name=color]').value=x.dataset.c;}});f.querySelector('[name=color]').value=d.colors[0];}).catch(function(){box.innerHTML='<span class="small" style="color:#B42318">Could not read that website.</span>';});}</script>
 <div class="field"><label class="l" for="lo">Logo (PNG, JPG, WebP or SVG, up to 300 KB)</label>${e.logo ? `<div class="row" style="margin-bottom:8px"><img src="${e.logo}" alt="Current logo" style="height:44px;max-width:180px;object-fit:contain;border:1px solid var(--line);border-radius:6px;padding:4px;background:#fff"><label class="small"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label></div>` : ''}<input class="inp" id="lo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="padding:8px"></div>
 <div class="navhead" style="color:var(--muted);padding:6px 0 10px">Company hosting the event</div>
 <div class="grid2"><div class="field"><label class="l" for="hc">Company name</label><input class="inp" id="hc" name="host_company" placeholder="Northwind Inc." value="${v('host_company')}"></div><div class="field"><label class="l" for="hw">Website / domain name</label><input class="inp" id="hw" name="host_website" placeholder="northwind.com" value="${v('host_website')}"></div></div>
@@ -519,6 +525,7 @@ export async function appRoutes(req, env, url, user, origin) {
   const admin = user.role === 'admin';
   let r;
   if (p === '/app' || p === '/app/') return html(await home(env, user, url, origin));
+  if (p === '/app/colors') return json(await colorsFromWebsite(url.searchParams.get('url') || ''));
   if (p === '/app/manage') return html(await managerDashboard(env, user, url));
   if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(scanPage(user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
   if (p === '/app/contacts') return html(await contactsPage(env, user, url));
