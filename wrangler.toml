@@ -19,7 +19,7 @@ migrations_dir = "migrations"
 [vars]
 PUBLIC_ORIGIN = "https://www.qrnetworking.com"
 LINKEDIN_CLIENT_ID = "786zlf9s8q5jt6"
-OPEN_SIGNUP = "0"
+OPEN_SIGNUP = "1"
 
 # Secrets (Cloudflare dashboard -> Worker -> Settings -> Variables, never in this file):
 #   APP_PASSWORD            built-in owner sign-in (leave email empty) + session signing fallback

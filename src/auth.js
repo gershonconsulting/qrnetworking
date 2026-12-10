@@ -60,7 +60,7 @@ ${li ? `<a class="btn li block" href="/auth/linkedin${next ? '?next=' + encodeUR
 <div class="field"><label class="l" for="email">Email</label><input class="inp" id="email" name="email" type="email" autocomplete="username"></div>
 <div class="field"><label class="l" for="pw">Password</label><input class="inp" id="pw" name="password" type="password" autocomplete="current-password" required></div>
 <button class="btn block" type="submit">Sign in</button></form>
-<p class="muted small" style="margin:0">No account yet? Your event organizer creates it for you.</p></div></div>`,
+<p class="muted small" style="margin:0">${env.OPEN_SIGNUP === '1' && li ? 'New here? Sign in with LinkedIn to create your account.' : 'No account yet? Your event organizer creates it for you.'}</p></div></div>`,
   }), err ? 401 : 200);
 }
 

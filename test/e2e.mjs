@@ -44,7 +44,7 @@ r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Dup', email
 r = await owner('/app/events', { method: 'POST', form: { name: 'Test Expo 2027', starts_on: '2027-01-06', venue: 'Las Vegas' } });
 const eventId = (r.loc.match(/\/app\/events\/(e[a-z0-9]+)/) || [])[1];
 ok(eventId, 'event created');
-r = await owner(`/app/events/${eventId}/attendees`, { method: 'POST', form: { name: 'Sam Speaker', title: 'CTO', company: 'Globex', email: 'sam@globex.test', linkedin_url: 'linkedin.com/in/samspeaker', category: 'Speaker' } });
+r = await owner(`/app/events/${eventId}/attendees`, { method: 'POST', form: { name: 'Sam Speaker', title: 'CTO', company: 'Globex', email: 'sam@globex.test', linkedin_url: 'linkedin.com/in/samspeaker', category: 'Exhibitor' } });
 ok(r.status === 303 && r.loc.includes('Added'), 'attendee added');
 r = await owner(`/app/events/${eventId}/import`, { method: 'POST', form: { csv: 'Name,Title,Company,Email,LinkedIn,Category\nAna Silva,CEO,"Foo, Ltd",ana@foo.test,https://www.linkedin.com/in/anasilva,Exhibitor\nBo Chen,Engineer,Initech,,,\n' } });
 ok(r.loc.includes('Imported%202%20attendees'), 'CSV import of 2 attendees', r.loc);
@@ -52,7 +52,7 @@ r = await owner(`/app/events/${eventId}`);
 ok(r.text.includes('Ana Silva') && r.text.includes('Foo, Ltd') && r.text.includes('Sam Speaker'), 'event page lists attendees');
 const tokens = [...r.text.matchAll(/\/app\/badge\/([a-z0-9]+)/g)].map(m => m[1]);
 ok(tokens.length === 3, '3 badge links');
-r = await owner(`/app/events/${eventId}/badges`); ok(r.status === 200 && (r.text.match(/class="bdg"/g) || []).length === 3 && r.text.includes('SPEAKER'), 'badge sheet with 3 badges');
+r = await owner(`/app/events/${eventId}/badges`); ok(r.status === 200 && (r.text.match(/class="bdg"/g) || []).length === 3 && r.text.includes('EXHIBITOR'), 'badge sheet with 3 badges');
 r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('text/csv') && r.text.includes('Badge link'), 'attendees CSV');
 
 console.log('member');
@@ -63,7 +63,14 @@ r = await member('/app/profile', { method: 'POST', form: { what: 'password', pas
 r = await member('/app'); ok(r.status === 200, 'member home after password');
 r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia Member', title: 'Head of Buying', company: 'Acme', linkedin_url: 'miamember' } }); ok(r.loc.includes('Card%20saved'), 'card saved');
 r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia', linkedin_url: 'https://example.com/x' } }); ok(r.loc.includes('LinkedIn%20URL'), 'bad LinkedIn URL refused');
-r = await member('/app/events'); ok(r.status === 403, 'member cannot open events');
+r = await member('/app/events'); ok(r.status === 200 && !r.text.includes('Test Expo 2027'), 'member opens own events, not others');
+r = await member(`/app/events/${eventId}`); ok(r.status === 403, 'member cannot open another organizer event');
+r = await member(`/app/badge/${tokens[0]}`); ok(r.status === 403, 'member cannot print another organizer badge');
+r = await member('/app/events', { method: 'POST', form: { name: 'Mia Meetup' } });
+const myEv = (r.loc.match(/\/app\/events\/(e[a-z0-9]+)/) || [])[1]; ok(myEv, 'member creates own event');
+r = await member(`/app/events/${myEv}/import`, { method: 'POST', form: { csv: 'First name,Last name,Company,Category\nZed,Zero,Zeta,sponsor\nYan,Yu,Ypsi,Speaker\n' } });
+r = await member(`/app/events/${myEv}/badges`); ok((r.text.match(/class="bdg"/g) || []).length === 2 && r.text.includes('SPONSOR') && !r.text.includes('SPEAKER'), 'own badges; unknown category becomes Attendee');
+r = await owner(`/app/events/${myEv}`); ok(r.status === 200, 'admin sees every event');
 r = await member('/app/admin'); ok(r.status === 403, 'member cannot open admin');
 
 console.log('scan + contacts');
@@ -72,10 +79,12 @@ const c1 = (r.loc.match(/\/app\/contacts\/(k[a-z0-9]+)/) || [])[1];
 ok(c1, 'scan own-format badge saves contact');
 r = await member('/app/scan', { method: 'POST', form: { raw: `https://www.qrnetworking.com/c/${tokens[0]}` } });
 ok(r.loc.includes(c1), 'scanning the same badge again does not duplicate');
-r = await member('/app/scan', { method: 'POST', form: { raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Val Card\nORG:Vandelay\nEMAIL:val@vandelay.test\nEND:VCARD' } });
+r = await member('/app/scan', { method: 'POST', form: { event: 'Harbor Gala 2027', raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Val Card\nORG:Vandelay\nEMAIL:val@vandelay.test\nEND:VCARD' } });
 const c2 = (r.loc.match(/\/app\/contacts\/(k[a-z0-9]+)/) || [])[1]; ok(c2, 'scan vCard saves contact');
 r = await member('/app/scan', { method: 'POST', form: { manual: 'XYZ-BADGE-000123' } }); ok(/\/app\/contacts\/k/.test(r.loc), 'unknown QR text saved for editing');
-r = await member(`/app/contacts/${c2}`, { method: 'POST', form: { name: 'Val Card', company: 'Vandelay', notes: 'Met at booth 12', email: 'val@vandelay.test' } }); ok(r.loc.includes('Saved'), 'contact edited');
+r = await member(`/app/contacts/${c2}`, { method: 'POST', form: { name: 'Val Card', company: 'Vandelay', notes: 'Met at booth 12', event_name: 'Harbor Gala 2027', email: 'val@vandelay.test' } }); ok(r.loc.includes('Saved'), 'contact edited');
+r = await member(`/app/contacts/${c2}`); ok(r.text.includes('Met%20at%20Harbor%20Gala%202027') && r.text.includes('value="Harbor Gala 2027"'), 'free-text event on contact and in follow-up');
+r = await member('/app/scan'); ok(r.text.includes('value="Harbor Gala 2027"') && r.text.includes('<option value="Mia Meetup">'), 'scanner remembers event and offers own events');
 r = await member('/app/contacts?q=booth'); ok(r.text.includes('Val Card') && !r.text.includes('Ana Silva') && !r.text.includes('Sam Speaker'), 'search by notes');
 r = await member('/app/contacts.csv'); ok(r.text.includes('Met at booth 12') && r.text.split('\r\n').length >= 4, 'contacts CSV');
 r = await member('/app/contacts.vcf'); ok((r.text.match(/BEGIN:VCARD/g) || []).length === 3, 'contacts vCards');

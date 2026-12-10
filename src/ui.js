@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -115,9 +115,7 @@ const ICONS = {
 
 export function appPage({ title, user, active = '', body, head = '' }) {
   const n = (href, key, label) => `<a class="nav${active === key ? ' on' : ''}" href="${href}">${ICONS[key]}<span>${label}</span></a>`;
-  const admin = user.role === 'admin'
-    ? `<div class="navhead">Organizer</div>${n('/app/events', 'event', 'Events &amp; badges')}${n('/app/admin', 'admin', 'Users')}`
-    : '';
+  const admin = `<div class="navhead">Organize</div>${n('/app/events', 'event', 'My events')}${user.role === 'admin' ? n('/app/admin', 'admin', 'Users') : ''}`;
   return page({
     title: title + ' · QRNetworking', head,
     body: `<div class="shell"><aside class="side noprint">${brand('/app')}

@@ -36,8 +36,8 @@ export function homePage(user, origin) {
   <div>
     <span class="pill red">Event networking · by Gershon.AI</span>
     <h1 style="margin-top:16px">Every badge becomes a <em>connection</em>.</h1>
-    <p class="lead">QRNetworking prints a QR badge for every attendee. One scan saves the contact, opens their LinkedIn and keeps your follow-ups in one list you can export.</p>
-    <div class="row">${user ? '<a class="btn" href="/app">Open the app</a>' : '<a class="btn" href="/login">Sign in</a><a class="btn ghost" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Use it at my event</a>'}</div>
+    <p class="lead">For any event: trade show, conference, meetup or gala. Sign in with LinkedIn, create your event, upload your participants and print a QR badge for each. One scan saves the contact, opens their LinkedIn and keeps your follow-ups in one list you can export.</p>
+    <div class="row">${user ? '<a class="btn" href="/app">Open the app</a><a class="btn ghost" href="/app/events">Create your event</a>' : '<a class="btn li" href="/auth/linkedin?next=%2Fapp%2Fevents">Sign in with LinkedIn</a><a class="btn ghost" href="/login">Sign in with email</a>'}</div>
   </div>
   <div class="badge" aria-label="Sample badge">
     <div class="bt"><span>QRNetworking <b>by Gershon.AI</b></span><span>2026</span></div>
@@ -47,18 +47,18 @@ export function homePage(user, origin) {
 </section>
 
 <section class="features">
-  ${feat('QR badges in minutes', 'Create an event, paste your attendee list and print badges. Each badge carries a personal QR code.')}
+  ${feat('QR badges in minutes', 'Create your event, upload your participant list and print badges: Attendee, Exhibitor, Sponsor or Staff, each with a personal QR code.')}
   ${feat('Scan and connect', 'Scan any badge from your phone browser. No app to install. Our badges, vCards and most trade-show QR codes are read.')}
   ${feat('LinkedIn connect', 'Sign in with LinkedIn, put your profile on your card and open anyone’s LinkedIn profile straight from their badge.')}
   ${feat('Your contacts, exported', 'Add notes, send a follow-up email, and download everything as CSV or vCards for your CRM.')}
-  ${feat('Organizer controls', 'Admins create users, manage events and attendees, and reset access in one panel.')}
+  ${feat('Any event, self-serve', 'Any organizer signs in with LinkedIn and runs their own events. Admins can also create users and reset access.')}
   ${feat('Private by design', 'Your scanned contacts are yours only. We never sell data. <a href="/privacy">Read the privacy policy</a>.')}
 </section>
 
 <section class="sec"><h2>How it works</h2><div class="steps">
-  <div class="card step"><b>01</b><h2 style="margin-top:6px">Create the event</h2><p class="muted small">Add attendees by hand or paste a CSV from your registration tool.</p></div>
-  <div class="card step"><b>02</b><h2 style="margin-top:6px">Print the badges</h2><p class="muted small">Badges with name, company, category and QR code, ready for standard 4×3 inch holders.</p></div>
-  <div class="card step"><b>03</b><h2 style="margin-top:6px">Network</h2><p class="muted small">Attendees scan each other, connect on LinkedIn and export their contacts after the show.</p></div>
+  <div class="card step"><b>01</b><h2 style="margin-top:6px">Sign in with LinkedIn</h2><p class="muted small">Your account and card are ready in one click. No password to remember.</p></div>
+  <div class="card step"><b>02</b><h2 style="margin-top:6px">Create your event</h2><p class="muted small">Name, dates, venue and badge colour. Any kind of event.</p></div>
+  <div class="card step"><b>03</b><h2 style="margin-top:6px">Upload your participants</h2><p class="muted small">A CSV from Excel or your registration tool, then print the badges for standard 4×3 inch holders. Attendees scan each other and connect on LinkedIn.</p></div>
 </div></section>
 
 <section class="band"><div><h2 style="font-size:24px">Running an event soon?</h2><p>Gershon.AI sets up QRNetworking for your trade show, conference or meetup.</p></div><a class="btn" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI</a></section>

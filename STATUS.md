@@ -1,7 +1,7 @@
-# QRNetworking.com — STATUS (updated 2026-12-09)
+# QRNetworking.com — STATUS (updated 2026-12-10)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.0.0
-Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, schema applied 2026-12-09). Push to main deploys once Workers Builds is connected.
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.1.0
+Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001+0002 applied). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
@@ -11,7 +11,8 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Scanner in the phone browser; contacts with notes, search, follow-up email, CSV + vCard export
 - ✅ Events: attendees by form or pasted CSV, printable 4×3 in QR badges (6 per letter page)
 - ✅ Admin: create users (temp password, Resend email optional), reset, role, deactivate, delete
-- ✅ Tests: npm test 8/8, e2e 55/55 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ v1.1.0 Any event, self-serve (Olivier 2026-12-10): anyone signs in with LinkedIn (OPEN_SIGNUP=1), creates their own events, uploads participants (CSV file or paste), prints badges. Organizers see only their events; admins see all. Categories: Attendee, Exhibitor, Sponsor, Staff. Scanner asks "Event you are at" (remembered); saved on each contact and used in the follow-up email
+- ✅ Tests: npm test 8/8, e2e 62/62 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)

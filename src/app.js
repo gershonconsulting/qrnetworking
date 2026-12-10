@@ -1,5 +1,5 @@
-// Signed-in app: home, scanner, contacts, my card, events & badges (admin), users (admin).
-import { esc, html, json, redirect, form, randomId, now, normLinkedIn, normUrl, isEmail, slugify, hashPassword, checkPassword, tempPassword } from './lib.js';
+// Signed-in app: home, scanner, contacts, my card, events & badges (any signed-in organizer, own events), users (admin).
+import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, normLinkedIn, normUrl, isEmail, slugify, hashPassword, checkPassword, tempPassword } from './lib.js';
 import { appPage, avatar, flash } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { sessionCookie, newUser, LI_ICON } from './auth.js';
@@ -16,14 +16,24 @@ export async function findCard(env, token) {
   return a ? { ...a, kind: 'attendee' } : null;
 }
 
-export async function saveCardAsContact(env, user, card) {
+export async function saveCardAsContact(env, user, card, evName = '') {
   if (card.card_token === user.card_token) return null;
   const existing = await env.DB.prepare('SELECT id FROM contacts WHERE user_id = ? AND source_token = ?').bind(user.id, card.card_token).first();
   if (existing) return existing.id;
   const id = 'k' + randomId(10), t = now();
   await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,'','','',?,?)`).bind(id, user.id, card.event_id || null, card.card_token, card.name || '', card.title || '', card.company || '', card.email || '', card.phone || '', card.linkedin_url || '', t, t).run();
+  const en = card.event_name || evName;
+  if (en) await env.DB.prepare('UPDATE contacts SET event_name = ? WHERE id = ?').bind(clip(en, 120), id).run();
   return id;
+}
+
+// Event names a user is likely at: events they run, events they are a participant of, events of their past contacts.
+async function eventChoices(env, user) {
+  const r = (await env.DB.prepare(`SELECT name FROM (SELECT name, created_at AS t FROM events WHERE created_by = ?1
+    UNION ALL SELECT e.name, e.created_at FROM attendees a JOIN events e ON e.id = a.event_id WHERE a.user_id = ?1
+    UNION ALL SELECT event_name, MAX(created_at) FROM contacts WHERE user_id = ?1 AND event_name != '' GROUP BY event_name) ORDER BY t DESC LIMIT 40`).bind(user.id).all()).results;
+  return [...new Set(r.map(x => x.name).filter(Boolean))].slice(0, 20);
 }
 
 // ---------------- home ----------------
@@ -31,6 +41,7 @@ async function home(env, user, url, origin) {
   const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM contacts WHERE user_id = ?').bind(user.id).first();
   const recent = (await env.DB.prepare('SELECT * FROM contacts WHERE user_id = ? ORDER BY created_at DESC LIMIT 5').bind(user.id).all()).results;
   const cardUrl = origin + '/c/' + user.card_token;
+  const evCount = await env.DB.prepare('SELECT COUNT(*) AS n FROM events WHERE created_by = ?').bind(user.id).first();
   return appPage({
     title: 'Home', user, active: 'home',
     body: `${flash(url)}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Scan a badge to save a contact, or show your own QR code.</p></div>
@@ -41,20 +52,22 @@ async function home(env, user, url, origin) {
   <div class="small muted">Let people scan this to get your card${user.linkedin_url ? ' and LinkedIn' : ''}.</div>
   ${user.linkedin_url ? '' : '<div class="notice small">Add your LinkedIn profile in <a href="/app/profile">My card</a> so people can connect with you.</div>'}</div>
 </div>
+${evCount.n ? '' : `<div class="card spread" style="margin-top:16px"><div><h2>Running an event?</h2><p class="muted small" style="margin:6px 0 0">Create your event, upload your participants and print their QR badges.</p></div><a class="btn" href="/app/events">Create your event</a></div>`}
 ${recent.length ? `<h2 style="margin:28px 0 12px">Recent contacts</h2>${contactTable(recent)}` : ''}`,
   });
 }
 
 function contactTable(rows) {
-  return `<div class="tablewrap"><table><thead><tr><th>Name</th><th>Company</th><th>LinkedIn</th><th>Saved</th></tr></thead><tbody>${rows.map(k => `<tr>
+  return `<div class="tablewrap"><table><thead><tr><th>Name</th><th>Company</th><th>Event</th><th>LinkedIn</th><th>Saved</th></tr></thead><tbody>${rows.map(k => `<tr>
 <td><a href="/app/contacts/${esc(k.id)}"><b>${esc(k.name || k.email || 'Unnamed contact')}</b></a><div class="small muted">${esc(k.title)}</div></td>
 <td>${esc(k.company)}</td>
+<td class="small">${esc(k.event_name)}</td>
 <td>${k.linkedin_url ? `<a href="${esc(k.linkedin_url)}" target="_blank" rel="noopener">Profile</a>` : `<a class="muted" href="${esc(linkedInSearchUrl(k))}" target="_blank" rel="noopener">Search</a>`}</td>
 <td class="small muted">${esc((k.created_at || '').slice(0, 10))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 // ---------------- scanner ----------------
-function scanPage(user, url) {
+function scanPage(user, url, choices = [], current = '') {
   return appPage({
     title: 'Scan', user, active: 'scan',
     head: '<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>',
@@ -66,6 +79,7 @@ function scanPage(user, url) {
 <div id="status" class="muted small">Camera is off.</div>
 <button class="btn block" id="start" type="button">Start camera</button>
 <form method="post" action="/app/scan" id="f"><input type="hidden" name="raw" id="raw">
+<div class="field"><label class="l" for="ev">Event you are at</label><input class="inp" id="ev" name="event" list="evlist" value="${esc(current)}" placeholder="Type the event name, e.g. Spring Summit 2027" maxlength="120"><datalist id="evlist">${choices.map(c => `<option value="${esc(c)}">`).join('')}</datalist><div class="small muted" style="margin-top:4px">Saved with each contact and used in your follow-up email.</div></div>
 <details><summary class="small muted" style="cursor:pointer">No camera? Paste the QR text or a LinkedIn URL</summary>
 <div style="margin-top:10px"><textarea class="inp" name="manual" placeholder="https://www.qrnetworking.com/c/… or BEGIN:VCARD…"></textarea><button class="btn ghost sm" style="margin-top:8px" type="submit">Save</button></div></details></form>
 </div>
@@ -98,18 +112,21 @@ async function handleScan(req, env, user, origin) {
   const f = await form(req);
   const raw = clip(f.raw || f.manual, 4000);
   if (!raw) return go('/app/scan', '', 'Nothing was read. Try again.');
+  const evName = clip(f.event, 120);
+  const ck = { 'set-cookie': setCookie('qn_ev', encodeURIComponent(evName), { maxAge: evName ? 60 * 60 * 24 * 30 : 0, secure: new URL(req.url).protocol === 'https:' }) };
+  const done = (id, m) => redirect('/app/contacts/' + id + '?m=' + encodeURIComponent(m), ck);
   const p = parseScan(raw, origin);
   if (p.token) {
     const card = await findCard(env, p.token);
     if (!card) return go('/app/scan', '', 'This QRNetworking badge does not exist anymore.');
     if (card.card_token === user.card_token) return go('/app/scan', '', 'That is your own card.');
-    const id = await saveCardAsContact(env, user, card);
-    return go('/app/contacts/' + id, `Saved ${card.name || 'contact'}.`);
+    const id = await saveCardAsContact(env, user, card, evName);
+    return done(id, `Saved ${card.name || 'contact'}.`);
   }
   const id = 'k' + randomId(10), t = now();
-  await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at)
-    VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t).run();
-  return go('/app/contacts/' + id, p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.');
+  await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at)
+    VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, evName, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t).run();
+  return done(id, p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.');
 }
 
 // ---------------- contacts ----------------
@@ -133,8 +150,9 @@ async function contactPage(env, user, url, id) {
   const k = await env.DB.prepare('SELECT * FROM contacts WHERE id = ? AND user_id = ?').bind(id, user.id).first();
   if (!k) return null;
   const ev = k.event_id ? await env.DB.prepare('SELECT name FROM events WHERE id = ?').bind(k.event_id).first() : null;
-  const where = ev?.name || 'the event';
-  const subject = ev?.name ? `Met at ${ev.name}` : 'Great meeting you';
+  const evn = ev?.name || k.event_name || '';
+  const where = evn || 'the event';
+  const subject = evn ? `Met at ${evn}` : 'Great meeting you';
   const bodyTxt = `Hi ${(k.name || '').split(' ')[0] || 'there'},\n\nWe met at ${where}. Let's keep in touch.\n\nI used QRNetworking.com to scan and manage my connections at ${where}. You can do it too: https://www.qrnetworking.com\n\nBest,\n${user.name || ''}${user.linkedin_url ? '\n' + user.linkedin_url : ''}`;
   const f = (name, label, val, type = 'text') => `<div class="field"><label class="l" for="${name}">${label}</label><input class="inp" id="${name}" name="${name}" type="${type}" value="${esc(val)}"></div>`;
   return appPage({
@@ -145,7 +163,7 @@ ${k.linkedin_url ? `<a class="btn li" href="${esc(k.linkedin_url)}" target="_bla
 ${k.email ? `<a class="btn ghost" href="mailto:${esc(k.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyTxt)}">Send follow-up email</a>` : ''}
 <a class="btn ghost" href="/app/contacts/${esc(k.id)}.vcf">Save to phone</a></div>
 <form class="card" method="post" action="/app/contacts/${esc(k.id)}" style="max-width:760px">
-<div class="grid2">${f('name', 'Name', k.name)}${f('company', 'Company', k.company)}${f('title', 'Title', k.title)}${f('email', 'Email', k.email, 'email')}${f('phone', 'Phone', k.phone, 'tel')}${f('linkedin_url', 'LinkedIn profile URL', k.linkedin_url, 'url')}${f('website', 'Website', k.website, 'url')}</div>
+<div class="grid2">${f('name', 'Name', k.name)}${f('company', 'Company', k.company)}${f('title', 'Title', k.title)}${f('email', 'Email', k.email, 'email')}${f('phone', 'Phone', k.phone, 'tel')}${f('linkedin_url', 'LinkedIn profile URL', k.linkedin_url, 'url')}${f('website', 'Website', k.website, 'url')}${f('event_name', 'Event where you met', k.event_name)}</div>
 <div class="field"><label class="l" for="notes">Notes</label><textarea class="inp" id="notes" name="notes" placeholder="What did you talk about? Next step?">${esc(k.notes)}</textarea></div>
 ${k.raw && !k.source_token ? `<details class="small muted" style="margin-bottom:14px"><summary>Scanned QR text</summary><pre style="white-space:pre-wrap;word-break:break-all">${esc(k.raw)}</pre></details>` : ''}
 <div class="spread"><button class="btn" type="submit">Save changes</button><button class="btn danger sm" type="submit" name="delete" value="1" onclick="return confirm('Delete this contact?')">Delete</button></div>
@@ -163,12 +181,12 @@ async function updateContact(req, env, user, id) {
   }
   const li = f.linkedin_url ? normLinkedIn(f.linkedin_url) : '';
   if (f.linkedin_url && !li) return go('/app/contacts/' + id, '', 'That LinkedIn URL does not look right (it should contain linkedin.com).');
-  await env.DB.prepare('UPDATE contacts SET name=?, company=?, title=?, email=?, phone=?, linkedin_url=?, website=?, notes=?, updated_at=? WHERE id = ? AND user_id = ?')
-    .bind(clip(f.name), clip(f.company), clip(f.title), clip(f.email), clip(f.phone, 60), li, f.website ? normUrl(f.website) : '', clip(f.notes, 5000), now(), id, user.id).run();
+  await env.DB.prepare('UPDATE contacts SET name=?, company=?, title=?, email=?, phone=?, linkedin_url=?, website=?, event_name=?, notes=?, updated_at=? WHERE id = ? AND user_id = ?')
+    .bind(clip(f.name), clip(f.company), clip(f.title), clip(f.email), clip(f.phone, 60), li, f.website ? normUrl(f.website) : '', clip(f.event_name, 120), clip(f.notes, 5000), now(), id, user.id).run();
   return go('/app/contacts/' + id, 'Saved.');
 }
 
-const CONTACT_COLS = [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'], ['linkedin_url', 'LinkedIn'], ['website', 'Website'], ['notes', 'Notes'], ['created_at', 'Scanned at']];
+const CONTACT_COLS = [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['email', 'Email'], ['phone', 'Phone'], ['linkedin_url', 'LinkedIn'], ['website', 'Website'], ['event_name', 'Event'], ['notes', 'Notes'], ['created_at', 'Scanned at']];
 
 async function exportContacts(env, user, kind) {
   const rows = (await env.DB.prepare('SELECT * FROM contacts WHERE user_id = ? ORDER BY created_at').bind(user.id).all()).results;
@@ -224,17 +242,18 @@ async function updateProfile(req, env, user, url) {
   return go('/app/profile', 'Card saved.');
 }
 
-// ---------------- events & badges (admin) ----------------
+// ---------------- events & badges (any signed-in user runs their own events; admins see all) ----------------
 async function eventsPage(env, user, url) {
-  const evs = (await env.DB.prepare('SELECT e.*, (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id) AS n FROM events e ORDER BY starts_on DESC, created_at DESC').all()).results;
+  const all = user.role === 'admin';
+  const evs = (await env.DB.prepare(`SELECT e.*, (SELECT COUNT(*) FROM attendees a WHERE a.event_id = e.id) AS n FROM events e ${all ? '' : 'WHERE e.created_by = ?1 '}ORDER BY starts_on DESC, created_at DESC`).bind(...(all ? [] : [user.id])).all()).results;
   return appPage({
     title: 'Events', user, active: 'event',
-    body: `${flash(url)}<div class="head"><h1>Events &amp; badges</h1><p class="sub">Create an event, add attendees, print QR badges.</p></div>
+    body: `${flash(url)}<div class="head"><h1>My events</h1><p class="sub">Create your event, upload your participants, print their QR badges. Any event: trade show, conference, meetup, gala.</p></div>
 ${evs.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>Event</th><th>Dates</th><th>Venue</th><th>Attendees</th></tr></thead><tbody>${evs.map(e => `<tr><td><a href="/app/events/${esc(e.id)}"><b>${esc(e.name)}</b></a></td><td class="small">${esc([e.starts_on, e.ends_on].filter(Boolean).join(' → '))}</td><td class="small">${esc(e.venue)}</td><td class="mono">${e.n}</td></tr>`).join('')}</tbody></table></div>` : ''}
 <form class="card" method="post" action="/app/events" style="max-width:640px"><h2 style="margin-bottom:14px">New event</h2>
-<div class="field"><label class="l" for="name">Event name</label><input class="inp" id="name" name="name" required placeholder="CES 2027"></div>
+<div class="field"><label class="l" for="name">Event name</label><input class="inp" id="name" name="name" required placeholder="Spring Summit 2027"></div>
 <div class="grid2"><div class="field"><label class="l" for="s">Starts</label><input class="inp" id="s" name="starts_on" type="date"></div><div class="field"><label class="l" for="en">Ends</label><input class="inp" id="en" name="ends_on" type="date"></div></div>
-<div class="grid2"><div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="Las Vegas, NV"></div><div class="field"><label class="l" for="c">Badge colour</label><input class="inp" id="c" name="color" type="color" value="#FE1B04" style="padding:4px"></div></div>
+<div class="grid2"><div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="City or venue"></div><div class="field"><label class="l" for="c">Badge colour</label><input class="inp" id="c" name="color" type="color" value="#FE1B04" style="padding:4px"></div></div>
 <button class="btn" type="submit">Create event</button></form>`,
   });
 }
@@ -249,14 +268,13 @@ async function createEvent(req, env, user) {
   const color = /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#FE1B04';
   await env.DB.prepare('INSERT INTO events (id, slug, name, starts_on, ends_on, venue, color, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
     .bind(id, slug, name, clip(f.starts_on, 10), clip(f.ends_on, 10), clip(f.venue, 120), color, user.id, now()).run();
-  return go('/app/events/' + id, 'Event created. Add attendees below.');
+  return go('/app/events/' + id, 'Event created. Upload your participants below.');
 }
 
-const CATS = ['Attendee', 'Speaker', 'Exhibitor', 'Sponsor', 'Press', 'Staff', 'VIP'];
+const CATS = ['Attendee', 'Exhibitor', 'Sponsor', 'Staff'];
 
-async function eventPage(env, user, url, id) {
-  const e = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(id).first();
-  if (!e) return null;
+async function eventPage(env, user, url, e) {
+  const id = e.id;
   const rows = (await env.DB.prepare('SELECT * FROM attendees WHERE event_id = ? ORDER BY name COLLATE NOCASE').bind(id).all()).results;
   const f = (name, label, type = 'text', req = false) => `<div class="field"><label class="l" for="a_${name}">${label}</label><input class="inp" id="a_${name}" name="${name}" type="${type}"${req ? ' required' : ''}></div>`;
   return appPage({
@@ -267,16 +285,18 @@ ${rows.length ? `<div class="tablewrap" style="margin-bottom:20px"><table><thead
 <td><b>${esc(a.name)}</b><div class="small muted">${esc(a.title)}${a.email ? ' · ' + esc(a.email) : ''}</div></td><td>${esc(a.company)}</td><td><span class="pill">${esc(a.category)}</span></td>
 <td>${a.linkedin_url ? `<a href="${esc(a.linkedin_url)}" target="_blank" rel="noopener">Profile</a>` : '<span class="muted small">—</span>'}</td>
 <td style="white-space:nowrap"><a class="small" href="/app/badge/${esc(a.card_token)}" target="_blank">Badge</a> · <a class="small" href="/c/${esc(a.card_token)}" target="_blank">Card</a>
-<form method="post" action="/app/events/${esc(id)}/attendees/${esc(a.id)}/delete" style="display:inline" onsubmit="return confirm('Remove ${esc(a.name).replace(/'/g, '')}?')"> · <button class="small" style="border:0;background:none;color:var(--red);cursor:pointer;padding:0">Remove</button></form></td></tr>`).join('')}</tbody></table></div>` : '<div class="notice" style="margin-bottom:20px">No attendees yet. Add them one by one or paste a list.</div>'}
+<form method="post" action="/app/events/${esc(id)}/attendees/${esc(a.id)}/delete" style="display:inline" onsubmit="return confirm('Remove ${esc(a.name).replace(/'/g, '')}?')"> · <button class="small" style="border:0;background:none;color:var(--red);cursor:pointer;padding:0">Remove</button></form></td></tr>`).join('')}</tbody></table></div>` : '<div class="notice" style="margin-bottom:20px">No participants yet. Upload your list or add them one by one.</div>'}
 <div class="grid2" style="gap:16px;align-items:start">
 <form class="card" method="post" action="/app/events/${esc(id)}/attendees"><h2 style="margin-bottom:14px">Add an attendee</h2>
 ${f('name', 'Full name', 'text', true)}<div class="grid2">${f('title', 'Title')}${f('company', 'Company')}</div><div class="grid2">${f('email', 'Email', 'email')}${f('phone', 'Phone', 'tel')}</div>${f('linkedin_url', 'LinkedIn URL', 'url')}
 <div class="field"><label class="l" for="a_cat">Category</label><select class="inp" id="a_cat" name="category">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div>
 <button class="btn" type="submit">Add attendee</button></form>
-<form class="card" method="post" action="/app/events/${esc(id)}/import"><h2 style="margin-bottom:6px">Paste a list</h2>
-<p class="muted small" style="margin:0 0 12px">CSV or Excel copy-paste with a header row. Recognised columns: Name (or First name + Last name), Title, Company, Email, Phone, LinkedIn, Category.</p>
-<textarea class="inp" name="csv" style="min-height:200px" placeholder="Name,Title,Company,Email,LinkedIn,Category&#10;Alex Morgan,VP Partnerships,Northwind,alex@northwind.com,linkedin.com/in/alexmorgan,Speaker"></textarea>
-<button class="btn ghost" type="submit" style="margin-top:12px">Import</button></form>
+<form class="card" method="post" action="/app/events/${esc(id)}/import"><h2 style="margin-bottom:6px">Upload your participants</h2>
+<p class="muted small" style="margin:0 0 12px">A CSV file (from Excel: File → Save as → CSV) or a copy-paste with a header row. Columns: Name (or First name + Last name), Title, Company, Email, Phone, LinkedIn, Category. Category is ${CATS.join(', ')} (anything else becomes Attendee). <a href="data:text/csv;charset=utf-8,${encodeURIComponent('Name,Title,Company,Email,Phone,LinkedIn,Category\nAlex Morgan,VP Partnerships,Northwind,alex@northwind.com,,linkedin.com/in/alexmorgan,Exhibitor\n')}" download="participants-template.csv">Download a template</a>.</p>
+<input class="inp" type="file" id="csvfile" accept=".csv,.txt,.tsv,text/csv" style="padding:8px;margin-bottom:10px">
+<script>document.getElementById('csvfile').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){document.getElementById('csvtext').value=r.result;};r.readAsText(f);};</script>
+<textarea class="inp" id="csvtext" name="csv" style="min-height:200px" placeholder="Name,Title,Company,Email,LinkedIn,Category&#10;Alex Morgan,VP Partnerships,Northwind,alex@northwind.com,linkedin.com/in/alexmorgan,Exhibitor"></textarea>
+<button class="btn" type="submit" style="margin-top:12px">Import participants</button></form>
 </div>
 <form method="post" action="/app/events/${esc(id)}/delete" style="margin-top:28px" onsubmit="return confirm('Delete this event and all its attendees and badges? This cannot be undone.')"><button class="btn danger sm">Delete event</button></form>`,
   });
@@ -284,7 +304,7 @@ ${f('name', 'Full name', 'text', true)}<div class="grid2">${f('title', 'Title')}
 
 async function insertAttendee(env, eventId, a) {
   const id = 'a' + randomId(10);
-  const cat = CATS.includes(a.category) ? a.category : (clip(a.category, 30) || 'Attendee');
+  const cat = CATS.find(c => c.toLowerCase() === String(a.category || '').trim().toLowerCase()) || 'Attendee';
   const email = isEmail(a.email) ? a.email.toLowerCase() : '';
   const u = email ? await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first() : null;
   await env.DB.prepare('INSERT INTO attendees (id, event_id, card_token, name, title, company, email, phone, linkedin_url, category, user_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
@@ -293,7 +313,6 @@ async function insertAttendee(env, eventId, a) {
 }
 
 async function addAttendee(req, env, id) {
-  if (!await env.DB.prepare('SELECT 1 FROM events WHERE id = ?').bind(id).first()) return null;
   const f = await form(req);
   if (!clip(f.name)) return go('/app/events/' + id, '', 'Name is required.');
   const li = f.linkedin_url ? normLinkedIn(f.linkedin_url) : '';
@@ -303,7 +322,6 @@ async function addAttendee(req, env, id) {
 }
 
 async function importAttendees(req, env, id) {
-  if (!await env.DB.prepare('SELECT 1 FROM events WHERE id = ?').bind(id).first()) return null;
   const f = await form(req);
   const rows = parseCsv(String(f.csv || '').slice(0, 500000)).map(attendeeFromRow).filter(a => a.name);
   if (!rows.length) return go('/app/events/' + id, '', 'No rows with a name were found. Include a header row with a Name column.');
@@ -342,19 +360,18 @@ function badgesSheet(title, badges) {
 <body><div class="bar"><button class="btn" onclick="print()">Print badges</button><span style="align-self:center;color:#556070;font-size:13px">4 × 3 in badges, 6 per letter page. Cut along the dashed lines.</span></div><div class="sheet">${badges.join('')}</div></body></html>`;
 }
 
-async function eventBadges(env, id, origin) {
-  const e = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(id).first();
-  if (!e) return null;
+async function eventBadges(env, e, origin) {
+  const id = e.id;
   const rows = (await env.DB.prepare('SELECT * FROM attendees WHERE event_id = ? ORDER BY name COLLATE NOCASE').bind(id).all()).results;
   return html(badgesSheet(`Badges · ${e.name}`, rows.map(a => badgeHtml(a, e, origin))));
 }
 
 async function singleBadge(env, user, token, origin) {
   if (token === user.card_token) return html(badgesSheet('My badge', [badgeHtml({ ...user, category: user.role === 'admin' ? 'Organizer' : 'Attendee' }, null, origin)]));
-  if (user.role !== 'admin') return forbidden();
   const a = await env.DB.prepare('SELECT * FROM attendees WHERE card_token = ?').bind(token).first();
   if (!a) return null;
   const e = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(a.event_id).first();
+  if (user.role !== 'admin' && e?.created_by !== user.id) return forbidden();
   return html(badgesSheet(`Badge · ${a.name}`, [badgeHtml(a, e, origin)]));
 }
 
@@ -449,7 +466,7 @@ export async function appRoutes(req, env, url, user, origin) {
   const admin = user.role === 'admin';
   let r;
   if (p === '/app' || p === '/app/') return html(await home(env, user, url, origin));
-  if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(scanPage(user, url));
+  if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(scanPage(user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
   if (p === '/app/contacts') return html(await contactsPage(env, user, url));
   if (p === '/app/contacts.csv') return exportContacts(env, user, 'csv');
   if (p === '/app/contacts.vcf') return exportContacts(env, user, 'vcf');
@@ -462,12 +479,14 @@ export async function appRoutes(req, env, url, user, origin) {
   if (p === '/app/profile') return m === 'POST' ? updateProfile(req, env, user, url) : html(profilePage(env, user, url, origin));
   if ((mm = p.match(/^\/app\/badge\/([a-z0-9]+)$/))) return singleBadge(env, user, mm[1], origin);
 
-  if (!admin) return p.startsWith('/app/events') || p.startsWith('/app/admin') ? forbidden() : null;
   if (p === '/app/events') return m === 'POST' ? createEvent(req, env, user) : html(await eventsPage(env, user, url));
   if ((mm = p.match(/^\/app\/events\/(e[a-z0-9]+)(\/.*)?$/))) {
     const id = mm[1], sub = mm[2] || '';
-    if (!sub) return (r = await eventPage(env, user, url, id)) ? html(r) : null;
-    if (sub === '/badges') return eventBadges(env, id, origin);
+    const ev = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(id).first();
+    if (!ev) return null;
+    if (!admin && ev.created_by !== user.id) return forbidden();
+    if (!sub) return html(await eventPage(env, user, url, ev));
+    if (sub === '/badges') return eventBadges(env, ev, origin);
     if (sub === '/attendees' && m === 'POST') return addAttendee(req, env, id);
     if (sub === '/import' && m === 'POST') return importAttendees(req, env, id);
     if (sub === '/attendees.csv') {
@@ -484,6 +503,7 @@ export async function appRoutes(req, env, url, user, origin) {
     }
     return null;
   }
+  if (!admin) return p.startsWith('/app/admin') ? forbidden() : null;
   if (p === '/app/admin') return html(await adminPage(env, user, url));
   if (p === '/app/admin/users' && m === 'POST') return createUser(req, env, user, url, origin);
   if ((mm = p.match(/^\/app\/admin\/users\/(u[a-z0-9]+)$/)) && m === 'POST') return userAction(req, env, user, url, mm[1], origin);
