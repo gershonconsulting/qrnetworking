@@ -59,12 +59,12 @@ r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test 
 r = await owner(`/app/events/${eventId}`, { method: 'POST', form: { name: 'Test Expo 2027', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_website: 'northwind.test' } }); ok(r.loc.includes('saved'), 'event details edited');
 r = await owner('/app/manage'); ok(r.status === 200 && r.text.includes('Event manager dashboard') && r.text.includes('Test Expo 2027') && r.text.includes('Badge scans'), 'event manager dashboard');
 r = await owner('/app'); ok(r.text.includes('As a user') && r.text.includes('As event manager'), 'user dashboard with mode switch');
-r = await owner(`/app/events/${eventId}/badges`); ok(r.text.includes('class="bdg f4x3"') && r.text.includes('class="fn">Sam<') && r.text.includes('class="ln">Speaker<'), 'default 4x3 badge, first name on its own line');
+r = await owner(`/app/events/${eventId}/badges`); ok(r.text.includes('class="bdg flabel6"') && r.text.includes('class="fn">Sam<') && r.text.includes('class="ln">Speaker<'), 'label badge, first name on its own line');
 { const fd = new FormData(); for (const [k, v] of Object.entries({ name: 'Test Expo 2027', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_website: 'northwind.test', color: '#0A66C2', badge_format: '4x6' })) fd.append(k, v);
   fd.append('logo', new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>'], { type: 'image/svg+xml' }), 'logo.svg');
   r = await owner(`/app/events/${eventId}`, { method: 'POST', multipart: fd }); ok(r.loc.includes('saved'), 'badge design saved with logo upload', r.loc); }
-r = await owner(`/app/events/${eventId}/badges`); ok(r.text.includes('class="bdg f4x6"') && r.text.includes('--c:#0A66C2') && r.text.includes('src="data:image/svg+xml;base64,'), 'badges use 4x6 format, colour and logo');
-r = await owner(`/app/events/${eventId}/preview`); ok((r.text.match(/class="bdg f4x6"/g) || []).length === 4 && r.text.includes('SPONSOR'), 'badge preview with 4 categories');
+r = await owner(`/app/events/${eventId}/badges`); ok(r.text.includes('class="bdg flabel6"') && r.text.includes('--c:#0A66C2') && r.text.includes('src="data:image/svg+xml;base64,'), 'badges use the label format, colour and logo');
+r = await owner(`/app/events/${eventId}/preview`); ok((r.text.match(/class="page"/g) || []).length === 1 && (r.text.match(/class="bdg flabel6"/g) || []).length === 4 && r.text.includes('SPONSOR'), 'badge preview with 4 categories');
 { const fd = new FormData(); fd.append('name', 'Test Expo 2027'); fd.append('badge_format', 'cr80'); fd.append('logo', new Blob(['x'], { type: 'text/html' }), 'x.html');
   r = await owner(`/app/events/${eventId}`, { method: 'POST', multipart: fd }); ok(r.loc.includes('PNG'), 'non-image logo refused'); }
 r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('text/csv') && r.text.includes('Badge link'), 'attendees CSV');

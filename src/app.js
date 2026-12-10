@@ -295,7 +295,7 @@ function eventFields(e) {
 <div class="grid2"><div class="field"><label class="l" for="s">Starts</label><input class="inp" id="s" name="starts_on" type="date" value="${v('starts_on')}"></div><div class="field"><label class="l" for="en">Ends</label><input class="inp" id="en" name="ends_on" type="date" value="${v('ends_on')}"></div></div>
 <div class="field"><label class="l" for="v">Venue / city</label><input class="inp" id="v" name="venue" placeholder="City or venue" value="${v('venue')}"></div>
 <div class="navhead" style="color:var(--muted);padding:6px 0 10px">Badge design</div>
-<div class="grid2"><div class="field"><label class="l" for="bf">Badge format</label><select class="inp" id="bf" name="badge_format">${Object.entries(FORMATS).map(([k, f]) => `<option value="${k}"${fmtOf(e) === k ? ' selected' : ''}>${f.label}</option>`).join('')}</select></div>
+<div class="grid2"><div class="field"><label class="l">Badge format</label><div class="small" style="padding-top:4px">${esc(FORMATS[fmtOf(e)].label)}</div><input type="hidden" name="badge_format" value="${fmtOf(e)}"></div>
 <div class="field"><label class="l" for="c">Badge colour</label><div class="row" style="flex-wrap:nowrap"><input class="inp" id="c" name="color" type="color" value="${v('color') || '#FE1B04'}" style="padding:4px;width:64px;flex:none">${['#FE1B04', '#0E1726', '#0A66C2', '#0B5D43', '#6D28D9', '#D97706'].map(c => `<button type="button" title="${c}" onclick="document.getElementById('c').value='${c}'" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #CDD2DA;background:${c};cursor:pointer;flex:none"></button>`).join('')}</div></div></div>
 <div class="field"><label class="l" for="lo">Logo (PNG, JPG, WebP or SVG, up to 300 KB)</label>${e.logo ? `<div class="row" style="margin-bottom:8px"><img src="${e.logo}" alt="Current logo" style="height:44px;max-width:180px;object-fit:contain;border:1px solid var(--line);border-radius:6px;padding:4px;background:#fff"><label class="small"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label></div>` : ''}<input class="inp" id="lo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="padding:8px"></div>
 <div class="navhead" style="color:var(--muted);padding:6px 0 10px">Company hosting the event</div>
@@ -314,7 +314,7 @@ function eventValues(f) {
   if (f.host_linkedin && !/^https:\/\/([\w-]+\.)?linkedin\.com\//i.test(li)) return { error: 'The company LinkedIn page should be a linkedin.com link.' };
   const domain = site ? new URL(site).hostname.replace(/^www\./, '') : '';
   return { values: { name, starts_on: clip(f.starts_on, 10), ends_on: clip(f.ends_on, 10), venue: clip(f.venue, 120), color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#FE1B04',
-    badge_format: FORMATS[f.badge_format] ? f.badge_format : '4x3',
+    badge_format: fmtOf(),
     host_company: clip(f.host_company, 120), host_first_name: clip(f.host_first_name, 60), host_last_name: clip(f.host_last_name, 60), host_website: site, host_domain: domain, host_linkedin: li } };
 }
 

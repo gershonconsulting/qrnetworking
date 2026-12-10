@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-10)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.5.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.5.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0004 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -9,12 +9,12 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Sign-in: email + password, built-in owner (APP_PASSWORD), Sign in with LinkedIn (OIDC, client 786zlf9s8q5jt6)
 - ✅ Personal QR card per user; badge scan page with Connect on LinkedIn / vCard / save
 - ✅ Scanner in the phone browser; contacts with notes, search, follow-up email, CSV + vCard export
-- ✅ Events: participants by form, CSV file or paste; printable QR badges in 3 formats
+- ✅ Events: participants by form, CSV file or paste; printable QR badges on 6-per-sheet labels
 - ✅ Admin: create users (temp password, Resend email optional), reset, role, deactivate, delete
 - ✅ v1.1.0 Any event, self-serve (Olivier 2026-12-10): anyone signs in with LinkedIn (OPEN_SIGNUP=1), creates their own events, uploads participants (CSV file or paste), prints badges. Organizers see only their events; admins see all. Categories: Attendee, Exhibitor, Sponsor, Staff. Scanner asks "Event you are at" (remembered); saved on each contact and used in the follow-up email
 - ✅ v1.3.0 (Olivier 2026-12-10): Staff role (admin adds it under Users): participants + badges of every event, cannot delete events or manage users. Event host company: name, contact first/last name, website/domain, LinkedIn company page; event details editable. Participant form: first + last name. /PrivacyPolicy serves the policy (LinkedIn app URL)
 - ✅ v1.4.0 (Olivier 2026-12-10 "Access as a User, As Event Manager. Dashboard"): two dashboards with a switch. As a user (/app): card, scanner, contacts. As event manager (/app/manage): events, upcoming, participants, badge scans, per-event category split and scans (own events; staff/admin see all)
-- ✅ v1.5.0 Badge designer per event (src/badges.js): 3 formats (4x3 landscape, 4x6 portrait, CR80 card), colour with presets, logo upload (PNG/JPG/WebP/SVG ≤300 KB, stored as data URL), preview page; first name very large, last name, title and company larger
+- ✅ v1.5.0 Badge designer per event (src/badges.js): one format for now (Olivier): adhesive labels 4 × 3⅓ in, 6 per letter sheet, Avery 5164/8164 positions (label size to be confirmed by Olivier; Amazon page not reachable from Claude), colour with presets, logo upload (PNG/JPG/WebP/SVG ≤300 KB, stored as data URL), preview page; first name very large, last name, title and company larger
 - ✅ Tests: npm test 8/8, e2e 81/81 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
