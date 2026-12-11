@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-10)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.10.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.11.0
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0008 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -23,7 +23,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Stripe test sandbox set up by Olivier 2026-12-10 (3 event products, webhook qrnetworking-worker → /stripe/webhook)
 - ❌ Stripe secrets STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET: form opened for Olivier to paste (2026-12-10); then end-to-end test with test cards
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
-- ✅ Tests: npm test 10/10, e2e 106/106 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 12/12, e2e 106/106 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
@@ -33,7 +33,8 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ From the original Flutter app (zip from Olivier, 2026-12-10): CES + NRF badge links parsed on scan: URL path …/EVENT/ID/LASTNAME/FIRSTNAME/COMPANY (l4e.us, or any host when the last 3 segments are upper-case names; same rule as the original CES and NRF_RetailConnect apps); follow-up email "Met at <event>" with the QRNetworking.com line
 - ❌ Not ported (on purpose): guessed emails/LinkedIn URLs with "accuracy" scores (they were invented, not verified), Firebase Analytics. Mobile app = later (Olivier: web first)
 - ❌ The original Flutter code hard-codes the old LinkedIn client secret: it is not committed here; rotate it
-- ❌ Optional: RESEND_API_KEY + verified sending domain for invite emails
+- ✅ v1.11.0 New-user email alert (Olivier 2026-12-11, src/mail.js): on LinkedIn sign-up, email to NOTIFY_EMAIL or else every active admin; sender notifications@gershon.ai (verified in Resend). Same sender for invite emails
+- ❌ Secret RESEND_API_KEY (Resend, sending access, domain gershon.ai) to be pasted by Olivier in Cloudflare; until then no email is sent
 
 ## Known issues
 - Camera scanning needs HTTPS (works on the real domain / workers.dev, not on plain http)

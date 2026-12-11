@@ -4,6 +4,7 @@ import { appPage, avatar, flash, modeSwitch } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { sessionCookie, newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
+import { sendEmail } from './mail.js';
 import { canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
@@ -497,15 +498,6 @@ async function promoAction(req, env) {
   }
   await env.DB.prepare('UPDATE promo_codes SET active = ? WHERE code = ?').bind(f.action === 'on' ? 1 : 0, code).run();
   return go('/app/admin', `Code ${code} turned ${f.action === 'on' ? 'on' : 'off'}.`);
-}
-
-async function sendEmail(env, to, subject, text) {
-  if (!env.RESEND_API_KEY) return false;
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || 'QRNetworking <no-reply@qrnetworking.com>', to: [to], subject, text }),
-  }).catch(() => null);
-  return !!(r && r.ok);
 }
 
 function tempBox(name, email, pw, mailed) {
