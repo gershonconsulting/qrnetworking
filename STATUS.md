@@ -21,7 +21,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.9.0 Individual plan (Olivier 2026-12-10, src/billing.js): first 20 contacts free per account, then packs 50 = $25, 200 = $69, Show Pass 7 days unlimited = $79 (never expire). Badges from a QRNetworking event never count. users.scan_count / contact_credits / pass_until, purchases table. My plan page (/app/plan), Stripe Checkout by lookup keys qrn_pack_50 / qrn_pack_200 / qrn_show_pass, signed webhook /stripe/webhook (idempotent). Blocking after 20 starts only once both Stripe secrets exist. Shown on /pricing#individuals
 - ✅ v1.10.0 Event plans: events.plan (free 25 / p100 / p300 / p1000). Adding or importing past the limit goes to /app/events/:id/plan; Stripe Checkout (lookup keys qrn_event_100/300/1000, else inline price); upgrades pay the difference; promo % applied; 100% code (GERSHONFRIEND) = largest plan, no checkout. Admin/staff never limited. Limits only apply once both Stripe secrets exist
 - ✅ Stripe test sandbox set up by Olivier 2026-12-10 (3 event products, webhook qrnetworking-worker → /stripe/webhook)
-- ❌ Stripe secrets STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET: form opened for Olivier to paste (2026-12-10); then end-to-end test with test cards
+- ✅ Stripe test secrets saved in Cloudflare (seen 2026-12-30); end-to-end test-card run still to do
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
 - ✅ Tests: npm test 12/12, e2e 106/106 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
@@ -35,7 +35,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ❌ The original Flutter code hard-codes the old LinkedIn client secret: it is not committed here; rotate it
 - ✅ v1.11.0 New-user email alert (Olivier 2026-12-11, src/mail.js): on LinkedIn sign-up, email to NOTIFY_EMAIL or else every active admin; sender notifications@gershon.ai (verified in Resend). Same sender for invite emails. Recipients: NOTIFY_EMAIL in wrangler.toml (report@gershonconsulting.com + oattia@gmail.com)
 - ✅ 2026-12-30 New-user alert goes to report@ (NOTIFY_EMAIL in wrangler.toml), standard subject
-- ❌ Secret RESEND_API_KEY (Resend, sending access, domain gershon.ai) to be pasted by Olivier in Cloudflare; until then no email is sent
+- ✅ Secret RESEND_API_KEY saved by Olivier in Cloudflare (2026-12-30); alerts live. Stripe secrets also saved
 
 ## Known issues
 - Camera scanning needs HTTPS (works on the real domain / workers.dev, not on plain http)
