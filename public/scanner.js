@@ -16,14 +16,19 @@
     a.push(s);
     return store(a) ? 'added' : 'blocked';
   }
-  window.QRNScans = { load: load, store: store, add: add };
+  window.QRNScans = { load: load, store: store, add: add, badgeId: badgeId };
   var $ = function (id) { return document.getElementById(id); };
 
   // Signed-in pages: remind about scans made before registering.
   var w = $('waiting');
   if (w && load().length) { w.style.display = 'block'; $('waitn').textContent = load().length; }
 
-  // Before registering, a visitor sees how many badges they scanned and when, never who (Olivier 2026-12-30).
+  // Before registering, a visitor sees how many badges they scanned, when, and the ID number printed on each badge,
+  // never who (Olivier 2026-12-30). The ID is the part before LAST/FIRST/COMPANY; it must hold a digit, so a name is never shown.
+  function badgeId(raw) {
+    var m = /^https?:\/\/(?:[^\/?#]+\.)?l4e\.us\/[^\/?#]+\/([a-z0-9-]{1,16})\/[^\/?#]+\/[^\/?#]+\/[^\/?#]+\/?(?:[?#]|$)/i.exec(String(raw || ''));
+    return m && /\d/.test(m[1]) ? m[1].toUpperCase() : '';
+  }
   function when(at) {
     var d = new Date(at || NaN); if (isNaN(d)) return 'Earlier';
     var t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -36,7 +41,7 @@
     ul.textContent = '';
     for (var i = n - 1; i >= 0; i--) {
       var li = document.createElement('li'), l = document.createElement('span'), r = document.createElement('span');
-      l.textContent = 'Scan ' + (i + 1); r.textContent = when(a[i].at); li.appendChild(l); li.appendChild(r); ul.appendChild(li);
+      var id = badgeId(a[i].raw); l.textContent = id ? 'Badge ID ' + id : 'Scan ' + (i + 1); r.textContent = when(a[i].at); li.appendChild(l); li.appendChild(r); ul.appendChild(li);
     }
     $('reg').style.display = n ? 'block' : 'none';
   }
