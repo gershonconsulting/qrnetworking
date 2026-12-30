@@ -1,7 +1,7 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.12.1
-Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0008 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.13.0
+Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0009 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
@@ -25,8 +25,11 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.12.0 CES (Olivier 2026-12-30): scanner first, then registration. /scan is open without an account (link with the event filled in: /scan?event=CES%202027); scans stay on the phone (localStorage), then "Register with LinkedIn" → /app/claim saves them to the account. Email/password sign-in removed; admin invites a user by email + role and they sign in with LinkedIn. QR reader served from our own domain (public/), falls back to it if the browser's own reader fails
 - ✅ v1.12.1 Homepage opens on one huge round "Scan Badge" button (Olivier's pick, 2026-12-30) → /scan, no account; organizer sections stay below
 - ✅ v1.12.0 Stripe test keys no longer block anyone: limits and Checkout start only with live-mode keys, or with var PAYMENTS_TEST=1 to try test cards
+- ✅ v1.13.0 Introduction emails (Olivier 2026-12-30, src/intro.js): after a scan, ONE shared email To A (scanner) and B (scanned) from introductions@qrnetworking.com (verified in Resend), subject "Connection At <event> - A (Company) - B (Company)", LinkedIn links, "in common" part by OpenAI (gpt-6-luna, var OPENAI_MODEL) from titles + companies only. Cron every minute, 2 min after the last edit; once per pair of people; 200 per scanner per day; opt-out /introductions/stop. Waits until A has company + LinkedIn URL (My card) and B has an email. Contacts saved before the feature are never sent unless A presses the button. Switch: var INTRO_EMAILS off/auto/confirm (Olivier chose auto, shared email); INTRO_DEFAULT_EVENT = CES 2027 for scans without event before 2027-01-12
+- ❌ Introduction emails start only once Worker secret OPENAI_API_KEY exists (Olivier pastes it)
+- ❌ CES/NRF badge QR codes hold only name + company: the scanner has to type B's email. No email finder (never guess addresses)
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
-- ✅ Tests: npm test 17/17, e2e 112/112 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 25/25, e2e 121/121 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)

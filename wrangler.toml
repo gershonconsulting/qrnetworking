@@ -14,6 +14,10 @@ routes = [
 [assets]
 directory = "public"
 
+# Introduction emails are sent by this one-minute job (src/intro.js)
+[triggers]
+crons = ["* * * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "qrnetworking"
@@ -27,9 +31,18 @@ OPEN_SIGNUP = "1"
 # New-user alerts (Olivier 2026-12-30: report@ from PR #1, plus his own address chosen on 2026-12-30)
 NOTIFY_EMAIL = "report@gershonconsulting.com, oattia@gmail.com"
 
+# Introduction emails after a scan: "off", "auto" (every scan) or "confirm" (the scanner presses a button).
+# They also need the secrets RESEND_API_KEY and OPENAI_API_KEY. INTRO_SHARED = "0" hides the addresses (two copies).
+INTRO_EMAILS = "auto"
+INTRO_FROM = "QRNetworking <introductions@qrnetworking.com>"
+# Used when the scanner did not type the event name, for scans before the date below
+INTRO_DEFAULT_EVENT = "CES 2027"
+INTRO_DEFAULT_UNTIL = "2027-01-12"
+
 # Secrets (Cloudflare dashboard -> Worker -> Settings -> Variables, never in this file):
 #   APP_PASSWORD            built-in owner sign-in at /login/owner + session signing fallback
 #   SESSION_SECRET          optional, signs session cookies (defaults to APP_PASSWORD)
 #   LINKEDIN_CLIENT_SECRET  LinkedIn developer app "QRNetworking.com"
-#   RESEND_API_KEY          optional, new-user alerts and invitations
+#   RESEND_API_KEY          optional, new-user alerts, invitations, introduction emails
+#   OPENAI_API_KEY          introduction emails: the "what you have in common" part
 

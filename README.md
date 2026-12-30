@@ -28,7 +28,7 @@ Secrets (Cloudflare dashboard, never in git): `APP_PASSWORD`, `LINKEDIN_CLIENT_S
 ## Develop / test
 ```
 npm install
-printf 'APP_PASSWORD=test-owner-pass\nLINKEDIN_CLIENT_SECRET=dummy\nSTRIPE_SECRET_KEY=sk_test_x\nSTRIPE_WEBHOOK_SECRET=whsec_localtest\nPAYMENTS_TEST=1\nPUBLIC_ORIGIN=http://127.0.0.1:8787\n' > .dev.vars
+printf 'APP_PASSWORD=test-owner-pass\nLINKEDIN_CLIENT_SECRET=dummy\nSTRIPE_SECRET_KEY=sk_test_x\nSTRIPE_WEBHOOK_SECRET=whsec_localtest\nPAYMENTS_TEST=1\nRESEND_API_KEY=dummy\nOPENAI_API_KEY=dummy\nPUBLIC_ORIGIN=http://127.0.0.1:8787\n' > .dev.vars
 npm test            # unit tests
 npm run dev         # local worker + local D1 on :8787
 npm run e2e         # end-to-end checks against the local worker

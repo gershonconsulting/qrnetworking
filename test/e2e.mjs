@@ -150,6 +150,20 @@ cl = await claim([ces]); ok(cl.done === 1, 'retry accepted');
 r = await guest('/app/contacts'); ok((r.text.match(/Ada Lovelace/g) || []).length === 1 && r.text.includes('Analytical Engines') && r.text.includes('CES 2027') && r.text.includes('2 contacts'), 'visitor sees earlier scans once registered, without duplicates');
 r = await guest('/scan'); ok(r.status === 303 && r.loc === '/app/scan', 'registered visitor goes to the full scanner');
 
+console.log('introduction emails (needs INTRO_EMAILS=auto + dummy RESEND_API_KEY and OPENAI_API_KEY in .dev.vars)');
+r = await guest('/app/contacts'); ok(r.text.includes('waiting for your company and LinkedIn profile'), 'asked to complete the card first');
+await guest('/app/profile', { method: 'POST', form: { what: 'card', name: 'Gil Guest', title: 'Buyer', company: 'Guestco', linkedin_url: 'gilguest' } });
+r = await guest('/app/contacts'); ok(r.text.includes('no email address on the badge'), 'told that a badge has no email address');
+const cAda = (r.text.match(/\/app\/contacts\/(k[a-z0-9]+)"><b>Ada Lovelace/) || [])[1];
+r = await guest(`/app/contacts/${cAda}`); ok(r.text.includes('Introduction email') && r.text.includes('The badge has no email address'), 'contact page asks for the email');
+await guest(`/app/contacts/${cAda}`, { method: 'POST', form: { name: 'Ada Lovelace', company: 'Analytical Engines', email: 'ada@engines.test', event_name: 'CES 2027' } });
+r = await guest(`/app/contacts/${cAda}`); ok(r.text.includes('in a few minutes'), 'introduction goes out once the email is there');
+await guest(`/app/contacts/${cAda}/intro`, { method: 'POST', form: { do: 'skip' } });
+r = await guest(`/app/contacts/${cAda}`); ok(r.text.includes('No introduction email for this contact'), 'scanner can stop it');
+r = await member(`/app/contacts/${cAda}/intro`, { method: 'POST', form: { do: 'send' } }); r = await guest(`/app/contacts/${cAda}`); ok(r.text.includes('No introduction email for this contact'), 'other users cannot start it');
+r = await anon('/introductions/stop'); ok(r.status === 200 && r.text.includes('Stop introductions'), 'opt-out page');
+r = await anon('/introductions/stop', { method: 'POST', form: { email: 'nomore@x.test' } }); ok(r.status === 200 && r.text.includes('Done'), 'opt-out saved');
+
 console.log('card pages + LinkedIn');
 r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn') && r.text.includes('Register with LinkedIn to save'), 'public card page with LinkedIn connect');
 r = await anon(`/c/${tokens[1]}`); ok(r.text.includes('Find on LinkedIn') && r.text.includes('search/results/people'), 'card without LinkedIn offers LinkedIn search');

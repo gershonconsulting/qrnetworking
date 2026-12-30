@@ -5,6 +5,7 @@ import { sessionUser, loginPage, ownerLogin, signOut, startLinkedIn, linkedInCal
 import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
 import { stripeWebhook } from './billing.js';
+import { runIntros, stopPage } from './intro.js';
 import { VERSION } from './ui.js';
 
 const DEMO = { card_token: 'demo', name: 'Alex Morgan', title: 'VP Partnerships', company: 'Northwind', linkedin_url: '', event_name: 'Sample badge' };
@@ -33,6 +34,7 @@ export async function handle(req, env, ctx) {
   if (p === '/robots.txt') return new Response('User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /c/\n', { headers: { 'content-type': 'text/plain' } });
   if (p === '/health') return json({ ok: true, version: VERSION });
 
+  if (p === '/introductions/stop') return stopPage(req, env, url);
   if (p === '/stripe/webhook' && req.method === 'POST') return stripeWebhook(req, env);
 
   // The scanner is open to everyone; visitors register with LinkedIn to see what they scanned (Olivier 2026-12-30).
@@ -76,6 +78,9 @@ export async function handle(req, env, ctx) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    await runIntros(env); // introduction emails, every minute (does nothing while INTRO_EMAILS is off)
+  },
   async fetch(req, env, ctx) {
     try {
       return await handle(req, env, ctx);
