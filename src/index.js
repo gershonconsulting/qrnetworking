@@ -1,6 +1,6 @@
 // QRNetworking.com by Gershon.AI — Cloudflare Worker entry.
 import { html, redirect, json } from './lib.js';
-import { homePage, scanPublicPage, pricingPage, privacyPage, termsPage, cardPage, notFound, FAVICON } from './public.js';
+import { lockedCardPage, homePage, scanPublicPage, pricingPage, privacyPage, termsPage, cardPage, notFound, FAVICON } from './public.js';
 import { sessionUser, loginPage, ownerLogin, signOut, startLinkedIn, linkedInCallback, origin as originOf } from './auth.js';
 import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
@@ -56,6 +56,8 @@ export async function handle(req, env, ctx) {
     const token = m[1];
     const c = token === 'demo' ? DEMO : await findCard(env, token);
     if (!c) return notFound(user);
+    // Without an account nobody sees who was scanned, only that a scan was made (Olivier 2026-12-30).
+    if (!user && token !== 'demo' && m[2] !== '/save') return m[2] ? redirect('/c/' + token) : html(lockedCardPage(token, origin));
     if (m[2] === '.vcf') {
       const file = (c.name || 'contact').replace(/[^\w -]/g, '') || 'contact';
       return new Response(vcard(c), { headers: { 'content-type': 'text/vcard; charset=utf-8', 'content-disposition': `attachment; filename="${file}.vcf"` } });

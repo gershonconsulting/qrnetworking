@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.17.1
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.17.2
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0012 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -38,11 +38,13 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
 - ✅ v1.17.0 Points and rank by scans (Olivier 2026-12-30, src/rank.js): "You are #3 using this app, with 42 scans" on the dashboard, the scanner and after each scan. 10 points per different badge, once (table badge_scans, kept when a contact is deleted). Counts only camera reads of QRNetworking badges and trade-show badge links; not pasted text, vCards, test badges, your own badge or badges of an event you created. Other users' names are never shown; the Gershon team is not ranked; a scan past the plan limit still scores. Admin Users page lists the top 20 with warning signs: a made-up QR code cannot be detected, so check them before giving a prize
 - ✅ v1.17.1 Prize for the top scanner is LIVE (Olivier 2026-12-30: any country can win): Ray-Ban Meta smart glasses, ends Jan 9, 2027 11:59 pm Pacific, winner told by email Jan 10. Banner on dashboard + scanner, rules at /prize (18+, not Arizona, void where prohibited; not lawyer-reviewed). Off switch: CONTEST in wrangler.toml. Do not switch on Stripe live payments before it ends: paid scans would make it a paid contest
-- ✅ Tests: npm test 47/47, e2e 151/151 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 47/47, e2e 153/153 (CONTEST=on) (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 - ✅ v1.13.1 Scanner reads only the badge inside the red frame (before, a badge beside it, even off screen, could be read); your own show badge is refused; the same badge scanned again opens the existing contact
 
 - ✅ v1.15.1 Independence notice (not affiliated with CES / CTA) at the bottom of every page (NOTICE in src/ui.js); "Made for CES" removed from the Show Pass. Not lawyer-reviewed; CTA permission contact: brand@cta.tech
+
+- ✅ v1.17.2 Without an account a visitor sees only how many badges they scanned and the time of each, with "Who are they? Register with LinkedIn" (Olivier 2026-12-30). Same for a QRNetworking badge opened with the phone camera (/c/<token>): no name reaches the browser, the scan is kept for after registration; /c/demo stays open
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)

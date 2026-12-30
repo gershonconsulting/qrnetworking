@@ -198,9 +198,11 @@ r = await guest('/app/scan', { method: 'POST', form: { raw: 'https://l4e.us/AKL/
 r = await guest(r.loc); ok(!r.text.includes('goes to both of you'), 'test badge is never introduced automatically');
 
 console.log('card pages + LinkedIn');
-r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn') && r.text.includes('Register with LinkedIn to save'), 'public card page with LinkedIn connect');
-r = await anon(`/c/${tokens[1]}`); ok(r.text.includes('Find on LinkedIn') && r.text.includes('search/results/people'), 'card without LinkedIn offers LinkedIn search');
-r = await anon(`/c/${tokens[1]}.vcf`); ok(r.type.includes('vcard') && r.text.includes('BEGIN:VCARD'), 'card vCard download');
+r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('Badge scanned') && r.text.includes('Register with LinkedIn') && !/ana|silva|foo, ltd/i.test(r.text.replace(tokens[0], '')), 'without an account a badge shows no name, company or link');
+r = await anon(`/c/${tokens[0]}.vcf`); ok(r.status === 303 && r.loc === `/c/${tokens[0]}`, 'no contact file without an account');
+r = await owner(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn'), 'registered people see the card with LinkedIn connect');
+r = await owner(`/c/${tokens[1]}`); ok(r.text.includes('Find on LinkedIn') && r.text.includes('search/results/people'), 'card without LinkedIn offers LinkedIn search');
+r = await owner(`/c/${tokens[1]}.vcf`); ok(r.type.includes('vcard') && r.text.includes('BEGIN:VCARD'), 'card vCard download');
 r = await member(`/c/${tokens[1]}/save`, { method: 'POST' }); ok(r.status === 303 && r.loc.includes('/app/contacts/'), 'save from card page');
 r = await member(`/c/${tokens[1]}`); ok(r.text.includes('Saved to your contacts'), 'card shows saved state');
 r = await anon('/auth/linkedin'); ok(r.status === 302 && r.loc.startsWith('https://www.linkedin.com/oauth/v2/authorization') && r.loc.includes('client_id=786zlf9s8q5jt6') && r.loc.includes('scope=openid+profile+email'), 'LinkedIn redirect');

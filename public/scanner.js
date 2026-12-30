@@ -12,7 +12,7 @@
     var old = a.filter(function (s) { return s.raw === raw; })[0];
     if (old) { if (old.typed && !typed) { delete old.typed; store(a); } return 'again'; }
     if (a.length >= MAX) return 'full';
-    var s = { raw: raw, event: event || '' }; if (typed) s.typed = true;
+    var s = { raw: raw, event: event || '', at: new Date().toISOString() }; if (typed) s.typed = true;
     a.push(s);
     return store(a) ? 'added' : 'blocked';
   }
@@ -23,6 +23,31 @@
   var w = $('waiting');
   if (w && load().length) { w.style.display = 'block'; $('waitn').textContent = load().length; }
 
+  // Before registering, a visitor sees how many badges they scanned and when, never who (Olivier 2026-12-30).
+  function when(at) {
+    var d = new Date(at || NaN); if (isNaN(d)) return 'Earlier';
+    var t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + t;
+  }
+  function count() {
+    var a = load(), n = a.length, ul = $('times');
+    $('n').textContent = n; $('nword').textContent = n === 1 ? 'badge scanned' : 'badges scanned';
+    $('who').textContent = n === 1 ? 'Who is it?' : 'Who are they?';
+    ul.textContent = '';
+    for (var i = n - 1; i >= 0; i--) {
+      var li = document.createElement('li'), l = document.createElement('span'), r = document.createElement('span');
+      l.textContent = 'Scan ' + (i + 1); r.textContent = when(a[i].at); li.appendChild(l); li.appendChild(r); ul.appendChild(li);
+    }
+    $('reg').style.display = n ? 'block' : 'none';
+  }
+  // A QRNetworking badge opened with the phone's own camera, without an account: it counts as a scan too.
+  var lock = $('locked');
+  if (lock) {
+    var ev0 = ''; try { ev0 = localStorage.getItem(EV) || ''; } catch (e) {}
+    var res = add(lock.getAttribute('data-raw'), ev0);
+    if (res === 'added' || res === 'again') { $('reglink').href = '/auth/linkedin?next=%2Fapp%2Fclaim'; count(); }
+  }
+
   var root = $('scanner');
   if (!root) return;
   var guest = root.getAttribute('data-mode') === 'guest';
@@ -30,16 +55,12 @@
   var done = false, detector = null, last = '', lastAt = 0;
   if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {} }
 
-  function count() {
-    var n = load().length;
-    $('n').textContent = n; $('nword').textContent = n === 1 ? 'badge scanned' : 'badges scanned';
-    $('reg').style.display = n ? 'block' : 'none';
-  }
   function guestScan(text, typed) {
     var r = add(text, ev.value.trim(), typed);
-    st.textContent = { added: 'Got it! Scan the next badge, or register to see your contacts and your rank.', again: 'You already scanned this one.', full: 'You have ' + MAX + ' scans waiting. Register to save them.', blocked: 'This browser is blocking storage (private mode?). Register with LinkedIn first, then scan.', empty: 'Nothing was read. Try again.' }[r];
+    st.textContent = { added: 'Got it! Scan the next badge, or register to see who you scanned and your rank.', again: 'You already scanned this one.', full: 'You have ' + MAX + ' scans waiting. Register to save them.', blocked: 'This browser is blocking storage (private mode?). Register with LinkedIn first, then scan.', empty: 'Nothing was read. Try again.' }[r];
     if (r === 'added' && navigator.vibrate) navigator.vibrate(80);
     count();
+    if (r === 'added') $('reglink').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // keep the register button on screen
     return r;
   }
   function found(text) {

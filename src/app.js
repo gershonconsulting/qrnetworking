@@ -78,6 +78,11 @@ function contactTable(rows) {
 // ---------------- scanner ----------------
 const WAITING_JS = `<script src="/scanner.js?v=${VERSION}" defer></script>`; // shows the "scans waiting" reminder
 export const SCANNER_JS = '<script src="/jsqr-1.4.0.js" defer></script>' + WAITING_JS;
+// What a visitor without an account sees of their scans: how many and when, never who. Filled in by scanner.js.
+export const guestScans = (next = '/app/claim') => `<div id="reg" style="display:none"><div style="text-align:center;margin-bottom:12px"><b id="n" style="font-size:34px">0</b> <span id="nword">badges scanned</span><div id="who" style="font-size:20px;font-weight:600;margin-top:2px">Who are they?</div></div>
+<a class="btn li block" id="reglink" href="/auth/linkedin?next=${encodeURIComponent(next)}">${LI_ICON} Register with LinkedIn to find out</a>
+<div class="small muted" style="text-align:center;margin-top:8px">Names and companies appear as soon as you register. Until then, your scans stay on this phone.</div>
+<ul id="times" class="times"></ul></div>`;
 // Shared by /app/scan and the public /scan (guest: scans are kept on the phone until the visitor registers).
 export function scannerBox({ guest = false, event = '', choices = [] } = {}) {
   return `<div class="card stack" id="scanner" data-mode="${guest ? 'guest' : 'user'}" style="max-width:560px">
@@ -86,9 +91,7 @@ export function scannerBox({ guest = false, event = '', choices = [] } = {}) {
 <canvas id="cv" hidden></canvas>
 <div id="status" class="muted small" role="status">Camera is off.</div>
 <button class="btn block" id="start" type="button">Start camera</button>
-${guest ? `<div id="reg" class="stack" style="display:none"><div style="text-align:center;margin-bottom:12px"><b id="n" style="font-size:34px">0</b> <span id="nword">badges scanned</span></div>
-<a class="btn li block" href="/auth/linkedin?next=%2Fapp%2Fclaim">${LI_ICON} Register with LinkedIn to see them</a>
-<div class="small muted" style="text-align:center;margin-top:8px">Your scans stay on this phone until you register.</div></div>` : ''}
+${guest ? guestScans() : ''}
 <form method="post" action="/app/scan" id="f"><input type="hidden" name="raw" id="raw">
 <div class="field"><label class="l" for="ev">Event you are at</label><input class="inp" id="ev" name="event" list="evlist" value="${esc(event)}" placeholder="Type the event name, e.g. CES 2027" maxlength="120"><datalist id="evlist">${choices.map(c => `<option value="${esc(c)}">`).join('')}</datalist><div class="small muted" style="margin-top:4px">Saved with each contact and used in your follow-up email.</div></div>
 <details><summary class="small muted" style="cursor:pointer">No camera? Paste the QR text or a LinkedIn URL</summary>
@@ -250,7 +253,7 @@ function profilePage(env, user, url, origin) {
   const liReady = env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET;
   return appPage({
     title: 'My card', user, active: 'card',
-    body: `${flash(url)}<div class="head"><h1>My card</h1><p class="sub">This is what people see when they scan your QR code.</p></div>
+    body: `${flash(url)}<div class="head"><h1>My card</h1><p class="sub">This is what people see when they scan your QR code and are registered with LinkedIn.</p></div>
 <div class="grid2" style="gap:16px;align-items:start">
 <div class="stack">
 <form class="card" method="post" action="/app/profile"><input type="hidden" name="what" value="card">

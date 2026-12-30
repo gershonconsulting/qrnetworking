@@ -3,7 +3,7 @@ import { esc, html } from './lib.js';
 import { publicPage, page, avatar, LOGO, noticeHtml } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
 import { LI_ICON } from './auth.js';
-import { scannerBox, SCANNER_JS } from './app.js';
+import { scannerBox, guestScans, SCANNER_JS } from './app.js';
 import { PACKS as INDIV } from './billing.js'; // individual plan, 2026-12-10
 
 const SCAN_ICON = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>';
@@ -52,7 +52,7 @@ ${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every 
 export function scanPublicPage(event = '', prize = '') {
   return publicPage({
     title: 'Scan a badge · QRNetworking', head: SCANNER_JS,
-    body: `<div class="wrap" style="max-width:600px;margin-top:16px"><div class="head"><h1>Scan a badge</h1><p class="sub">Scan as many badges as you like. Then register with LinkedIn to see your contacts and your rank.</p></div>${prize}${scannerBox({ guest: true, event })}</div>`,
+    body: `<div class="wrap" style="max-width:600px;margin-top:16px"><div class="head"><h1>Scan a badge</h1><p class="sub">Scan as many badges as you like. Then register with LinkedIn to see who you scanned and your rank.</p></div>${prize}${scannerBox({ guest: true, event })}</div>`,
   });
 }
 
@@ -166,6 +166,18 @@ body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#14182
 @media (max-width:900px){.gcenter h1{font-size:clamp(28px,9.4vw,42px)}.glinks{display:none}.ghero{grid-template-columns:minmax(0,1fr);padding-top:30px}.gh h1{font-size:46px}.ggrid{grid-template-columns:minmax(0,1fr)}.gbody h2{font-size:32px}.gband{grid-template-columns:minmax(0,1fr);padding:34px 24px!important}.gbrand b{font-size:21px}}
 `;
 
+// A badge opened without an account: no name, company or picture is sent to the browser.
+export function lockedCardPage(token, origin) {
+  return publicPage({
+    title: 'Badge scanned · QRNetworking',
+    head: '<meta name="robots" content="noindex">' + SCANNER_JS,
+    body: `<div class="wrap" style="max-width:460px;margin-top:24px"><div class="card stack" id="locked" data-raw="${esc(origin + '/c/' + token)}"><h1 style="text-align:center">Badge scanned</h1>
+${guestScans('/c/' + token)}
+<noscript><a class="btn li block" href="/auth/linkedin?next=${encodeURIComponent('/c/' + token)}">Register with LinkedIn to see who it is</a></noscript>
+<a class="btn ghost block" href="/scan">Scan another badge</a></div></div>`,
+  });
+}
+
 export function cardPage({ c, user, origin, saved = false, eventName = '' }) {
   const token = c.card_token;
   const li = c.linkedin_url
@@ -206,7 +218,7 @@ ${s('2. Information we collect', `<ul>
 <li><b>Details we look up</b>: an event badge often holds only a name and a company. When it is scanned, we may search business contact services and public search results for that person's work email address, LinkedIn profile link and job title, and add them to the scanner's contact. When we are not sure who the person is, the scanner is shown a few public profiles with the photo that Google shows for them, and chooses. We do not use face recognition, and we do not copy the photos: only their links are kept, until the choice is made or for up to 30 days. We keep search results for up to 30 days. If your details were found this way, you can ask us at <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a> where they came from and have them removed.</li>
 <li><b>Technical data</b>: a sign-in cookie and standard server logs (IP address, browser, time) kept by our hosting provider for security.</li></ul>`)}
 ${s('3. How we use it', '<ul><li>To run your account and sign you in.</li><li>To print badges and show a contact card when a badge is scanned.</li><li>To keep your list of scanned contacts and let you export it (CSV, vCard).</li><li>To send account emails such as an invitation.</li><li>To introduce people who met: when someone scans your badge, we may send one email to both of you with your names, titles, companies, LinkedIn links and a short note on what you have in common, written by AI from your job titles and companies. The email also invites the person scanned to use QRNetworking, and we record whether that invitation was opened and led to an account. You can <a href="/introductions/stop">stop introductions</a> at any time.</li></ul>We do not sell personal data and we do not use it for advertising.')}
-${s('4. Who can see what', 'Your scanned contacts and notes are visible only to you. Your rank is shown to you without the names of other users, and other users do not see yours. A badge card page shows the name, title, company, picture and LinkedIn link of that badge holder to anyone who scans it; email and phone are only shared through the "Save to phone contacts" file, and an introduction email may show both email addresses to the two people introduced. Each organizer sees and edits only the events they created and their participants. Gershon.AI administrators can access all accounts and events to run and support the service.')}
+${s('4. Who can see what', 'Your scanned contacts and notes are visible only to you. Your rank is shown to you without the names of other users, and other users do not see yours. A badge card page shows the name, title, company, picture and LinkedIn link of that badge holder to people who scan it and are registered; email and phone are only shared through the "Save to phone contacts" file, and an introduction email may show both email addresses to the two people introduced. Each organizer sees and edits only the events they created and their participants. Gershon.AI administrators can access all accounts and events to run and support the service.')}
 ${s('5. Service providers', '<ul><li>Cloudflare (hosting, database, security)</li><li>LinkedIn (sign-in)</li><li>Resend (account and introduction emails)</li><li>OpenAI (writes the "in common" note; receives job titles, companies and the event name, not names or contact details)</li><li>Apollo, Snov.io, Serper and MillionVerifier (find and check the work email and LinkedIn link of a scanned person; they receive the name, company and email address being checked)</li><li>Google Fonts (typeface)</li></ul>Camera images used to scan badges are processed in your browser and never uploaded.')}
 ${s('6. Retention', 'We keep your data while your account is active. Deleting a contact removes it immediately. When an organizer deletes a user or an event, the related data is deleted. Server logs are kept for up to 30 days.')}
 ${s('7. Your rights', 'You can view, correct, export and delete your data in the app, or ask us at <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>. Depending on where you live (for example under GDPR or CCPA) you may also object to processing or complain to your data protection authority. We respond within 30 days.')}
