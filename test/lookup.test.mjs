@@ -120,7 +120,7 @@ test('service down: tried again later, then given up; opt-outs and daily limit r
 test('off without keys; test badges recognised; outside calls stay under the limit', async () => {
   const env = makeEnv({}); scan(env, 'k1', OL);
   assert.equal(get(env, 'k1').lookup, null); assert.equal(await runLookups(env, { fetchFn: () => assert.fail(), wait }), 0);
-  assert.ok(isTestBadge('https://l4e.us/AKL/TEST01/GIRARD/CHRISTELLE/GRACE-SIGNATURE')); assert.ok(isTestBadge(OL)); assert.ok(!isTestBadge('HTTPS://L4E.US/B5G/19645/ATTIA/OLIVIER/GERSHON-CONSULT'));
+  assert.ok(isTestBadge('https://l4e.us/AKL/TEST01/GIRARD/CHRISTELLE/GRACE-SIGNATURE')); assert.ok(isTestBadge(OL)); assert.ok(!isTestBadge('HTTPS://L4E.US/B5G/19645/ATTIA/OLIVIER/GERSHON-CONSULT')); assert.ok(isTestBadge('HTTPS://L4E.US/B5G/555555/GIRARD/CHRISTELLE/GRACE-SIGNATURE')); assert.ok(!isTestBadge('HTTPS://L4E.US/B5G/506172/ATTIA/OLIVIER/GERSHON-CONSULT')); // the second is a real badge number
   const e2 = makeEnv({ ...KEYS, APOLLO_API_KEY: 'a' }), n = net({ domain: 'gershonconsulting.com' });
   for (const i of [1, 2, 3]) scan(e2, 'k' + i, `https://l4e.us/AKL/${i}/ROE${i}X/JANE/GERSHON-CONSULT`);
   await runLookups(e2, { fetchFn: n.f, wait }); assert.ok(n.urls.length <= 40, String(n.urls.length));

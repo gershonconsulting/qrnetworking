@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.17.5
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.17.6
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0012 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -45,6 +45,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.15.1 Independence notice (not affiliated with CES / CTA) at the bottom of every page (NOTICE in src/ui.js); "Made for CES" removed from the Show Pass. Not lawyer-reviewed; CTA permission contact: brand@cta.tech
 
 - ✅ v1.17.5 Before registering, each scan also shows the ID number printed on the badge (Olivier 2026-12-30), still no name or company
+- ✅ v1.17.6 CES 2027 test badge B5G/555555 Girard counts as a test badge (no automatic introduction, no ranking). B5G/506172 Attia does not: it is Olivier's real badge number
 - ✅ v1.17.4 No event field when scanning (Olivier 2026-12-30: only CES 2027 is live). Scans are saved under INTRO_DEFAULT_EVENT until INTRO_DEFAULT_UNTIL (2027-01-12), then the field comes back
 - ✅ v1.17.3 "Sign out" button at the top of the app on phones (it was hidden below 860px)
 - ✅ v1.17.2 Without an account a visitor sees only how many badges they scanned and the time of each, with "Who are they? Register with LinkedIn" (Olivier 2026-12-30). Same for a QRNetworking badge opened with the phone camera (/c/<token>): no name reaches the browser, the scan is kept for after registration; /c/demo stays open

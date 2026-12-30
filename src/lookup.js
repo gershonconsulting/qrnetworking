@@ -19,8 +19,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export const lookupOn = env => env.LOOKUP !== 'off' && !!(env.APOLLO_API_KEY || env.SERPER_API_KEY || (env.SNOVIO_CLIENT_ID && env.SNOVIO_CLIENT_SECRET));
 export const lookupOnScan = (env, p) => (lookupOn(env) && p.name && p.company && (!p.email || !p.linkedin_url) ? 'pending' : null);
-// Our own printed test badges (https://l4e.us/AKL/TEST01/..., and the first pair of 2026-12-30). Never introduced automatically.
-export const isTestBadge = raw => /^https?:\/\/l4e\.us\/([^/]+\/TEST\d+|AKL\/(19645\/ATTIA|19646\/GIRARD))\//i.test(raw || '');
+// Our own printed test badges (https://l4e.us/AKL/TEST01/..., the first pair of 2026-12-30, and B5G/555555 Girard). Never introduced automatically.
+export const isTestBadge = raw => /^https?:\/\/l4e\.us\/([^/]+\/TEST\d+|AKL\/(19645\/ATTIA|19646\/GIRARD)|B5G\/555555\/GIRARD)\//i.test(raw || '');
 
 // ---------------- names ----------------
 export const fold = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/ł/g, 'l').normalize('NFKD').replace(/[^a-z0-9]/g, '');
