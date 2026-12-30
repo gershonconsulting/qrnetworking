@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { runLookups, lookupPerson, firstLast, sameCompany, domainFits, fullNameEmail, pickProfile, lookupOnScan, isTestBadge, lookupBox, lookupAction } from '../src/lookup.js';
+import { runLookups, lookupPerson, firstLast, sameCompany, domainFits, fullNameEmail, pickProfile, lookupOnScan, isTestBadge, lookupBox, lookupAction, addPhotos } from '../src/lookup.js';
 import { parseScan } from '../src/cards.js';
 
 const KEYS = { SERPER_API_KEY: 's', SNOVIO_CLIENT_ID: 'i', SNOVIO_CLIENT_SECRET: 'x', MILLIONVERIFIER_API_KEY: 'm' };
@@ -19,13 +19,13 @@ function makeEnv(extra = KEYS) {
 const scan = (env, id, raw) => { const p = parseScan(raw); env.db.prepare("INSERT INTO contacts (id,user_id,name,company,raw,created_at,updated_at,intro,lookup) VALUES (?,'u1',?,?,?,?,?,'pending',?)").run(id, p.name, p.company, raw, old, old, lookupOnScan(env, p)); };
 const get = (env, id) => env.db.prepare('SELECT * FROM contacts WHERE id = ?').get(id);
 // domain: what Snov says for the company; emails: Snov's finder; boxes: MillionVerifier answers
-function net({ domain = '', emails = [], boxes = {}, google = [], title = '', apollo, status = {} } = {}) {
+function net({ domain = '', emails = [], boxes = {}, google = [], images = [], title = '', apollo, status = {} } = {}) {
   const urls = [];
   const f = async (url, o = {}) => {
     urls.push(url); const h = new URL(url).hostname;
     if (status[h]) return new Response('', { status: status[h] });
     if (h === 'api.apollo.io') return Response.json({ person: apollo || null });
-    if (h === 'google.serper.dev') return Response.json({ organic: JSON.parse(o.body).q.startsWith('site:') ? google : [] });
+    if (h === 'google.serper.dev') return Response.json(url.endsWith('/images') ? { images } : { organic: JSON.parse(o.body).q.startsWith('site:') ? google : [] });
     if (h === 'api.snov.io') {
       if (url.includes('access_token')) return Response.json({ access_token: 'tok' });
       if (url.includes('/start')) return Response.json({ data: { task_hash: 'h' } });
@@ -56,7 +56,7 @@ test('names and companies from the badge link', () => {
 
 test('LinkedIn result: right name and company only', () => {
   const p = { first: 'Olivier', last: 'Attia', company: 'Gershon Consult' };
-  assert.deepEqual(pickProfile([{ link: 'https://www.linkedin.com/in/marcattia', title: 'Marc Attia - Gershon Consulting' }, liOL], p), { url: 'https://www.linkedin.com/in/olivierattia', sure: true, several: false });
+  assert.deepEqual(pickProfile([{ link: 'https://www.linkedin.com/in/marcattia', title: 'Marc Attia - Gershon Consulting' }, liOL], p), { url: 'https://www.linkedin.com/in/olivierattia', sure: true, several: false, people: [{ url: 'https://www.linkedin.com/in/olivierattia', name: 'Olivier Attia', about: 'Founder · Gershon Consulting', at: true }] });
   assert.equal(pickProfile([{ link: 'https://www.linkedin.com/in/olivier-attia', title: 'Olivier Attia - NiCE | LinkedIn' }], p).sure, false);
   assert.equal(pickProfile([liOL, { ...liOL, link: 'https://www.linkedin.com/in/other' }], p).several, true);
   assert.equal(pickProfile([{ link: 'https://www.linkedin.com/company/gershon', title: 'Olivier Attia' }], p), null);
@@ -84,7 +84,7 @@ test('doubtful matches stay out of the email field', async () => {
     ['two people with this name there', OL, { domain: 'gershonconsulting.com', emails: valid('olivier.attia@gershonconsulting.com'), google: [liOL, { ...liOL, link: 'https://www.linkedin.com/in/other' }] }],
   ]) {
     const env = makeEnv(); scan(env, 'k1', raw); await runLookups(env, { fetchFn: net(o).f, wait });
-    const k = get(env, 'k1'); assert.equal(k.email, '', name); assert.equal(k.lookup, 'suggest', name); assert.match(lookupBox(env, k), /Yes, use it/);
+    const k = get(env, 'k1'); assert.equal(k.email, '', name); assert.equal(k.lookup, 'suggest', name); assert.match(lookupBox(env, k), name.startsWith('two') ? /Which Olivier Attia did you meet/ : /Yes, use it/);
   }
 });
 
@@ -133,4 +133,45 @@ test('contacts saved before the search: never searched by themselves, and a sear
   await lookupAction(new Request('https://x/app', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"do":"find"}' }), env, { id: 'u1' }, 'k1');
   await runLookups(env, { fetchFn: n.f, wait });
   assert.equal(get(env, 'k1').email, 'olivier.attia@gershonconsulting.com'); assert.equal(get(env, 'k1').intro, null);
+});
+
+const tb = n => 'https://encrypted-tbn0.gstatic.com/images?q=' + n;
+const act = (env, v) => lookupAction(new Request('https://x/app', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ do: v }) }), env, { id: 'u1' }, 'k1');
+const two = [liOL, { link: 'https://www.linkedin.com/in/olivier-attia-2', title: 'Olivier Attia - Analyst - Gershon Consulting | LinkedIn' }];
+
+test('photos: next to a profile only when they come from it; others need the name, the company and a source', () => {
+  const p = { first: 'Olivier', last: 'Attia', company: 'Gershon Consult' }, people = pickProfile(two, p).people;
+  const r = addPhotos(people, [
+    { thumbnailUrl: tb('a'), link: 'https://fr.linkedin.com/in/olivierattia', title: 'Olivier Attia - Gershon Consulting' },
+    { thumbnailUrl: tb('b'), link: 'https://www.linkedin.com/posts/olivier-attia-2_ces', title: 'Olivier Attia on LinkedIn' },      // a post can show anyone
+    { thumbnailUrl: tb('c'), link: 'https://news.test/a', title: 'Olivier Attia, actor' },                                          // no company
+    { thumbnailUrl: tb('d'), link: 'https://gershonconsulting.com/team', title: 'Olivier Attia, founder' },
+    { thumbnailUrl: 'https://evil.test/x.png', link: 'https://gershonconsulting.com/x', title: 'Olivier Attia' },
+    { thumbnailUrl: tb('e'), link: 'javascript:alert(1)', title: 'Olivier Attia Gershon Consulting' },
+  ], p);
+  assert.deepEqual(r.map(x => [x.url || x.page, x.photo]), [['https://www.linkedin.com/in/olivierattia', tb('a')], ['https://www.linkedin.com/in/olivier-attia-2', undefined], ['https://gershonconsulting.com/team', tb('d')]]);
+});
+
+test('in doubt the scanner picks the person; only that person is kept', async () => {
+  const setup = async (keys = KEYS, o = {}) => { const env = makeEnv(keys), n = net({ domain: 'gershonconsulting.com', emails: [{ email: 'olivier.attia@gershonconsulting.com', smtp_status: 'valid' }], google: two, images: [{ thumbnailUrl: tb('a'), link: two[0].link, title: 'Olivier Attia' }], ...o }); scan(env, 'k1', OL); await runLookups(env, { fetchFn: n.f, wait }); return { env, n }; };
+  let { env } = await setup(), h = lookupBox(env, get(env, 'k1'));
+  assert.equal(get(env, 'k1').email + get(env, 'k1').linkedin_url, ''); assert.match(h, /None of these/); assert.match(h, /encrypted-tbn0/); assert.match(h, /Analyst/); assert.ok(!h.includes('olivier.attia@'));
+  await act(env, 'pick1'); let k = get(env, 'k1');
+  assert.equal(k.linkedin_url, 'https://www.linkedin.com/in/olivier-attia-2'); assert.equal(k.email, 'olivier.attia@gershonconsulting.com'); assert.equal(k.lookup, 'found'); assert.ok(!k.lookup_data.includes('gstatic'));
+  await act(env, 'pick0'); assert.equal(get(env, 'k1').linkedin_url, k.linkedin_url); // once chosen, it stays
+
+  ({ env } = await setup()); await act(env, 'none'); k = get(env, 'k1');
+  assert.equal(k.linkedin_url + k.email, ''); assert.equal(k.lookup, 'suggest'); assert.match(lookupBox(env, k), /Yes, use it/);
+  ({ env } = await setup(KEYS, { domain: '' })); await act(env, 'none'); assert.equal(get(env, 'k1').lookup, 'none');
+  ({ env } = await setup()); await act(env, 'pick9'); assert.equal(get(env, 'k1').lookup, 'suggest');
+});
+
+test('Apollo is then asked for the email of exactly that profile', async () => {
+  const keys = { SERPER_API_KEY: 's', APOLLO_API_KEY: 'a' }, env = makeEnv(keys); scan(env, 'k1', OL);
+  await runLookups(env, { fetchFn: net({ google: two }).f, wait }); await act(env, 'pick0'); assert.equal(get(env, 'k1').lookup, 'pending');
+  const person = { match_confidence: 'high', first_name: 'Olivier', last_name: 'Attia', email: 'oa@other.test', email_status: 'verified', linkedin_url: 'http://www.linkedin.com/in/olivierattia', title: 'Founder', organization: { name: 'Other' } };
+  const n = net({ apollo: person }); await runLookups(env, { fetchFn: n.f, wait });
+  assert.ok(n.urls.length === 1 && n.urls[0].includes('linkedin_url=')); assert.equal(get(env, 'k1').email, 'oa@other.test'); assert.equal(get(env, 'k1').lookup, 'found');
+  const e2 = makeEnv(keys); scan(e2, 'k1', OL); await runLookups(e2, { fetchFn: net({ google: two }).f, wait }); await act(e2, 'pick1');
+  await runLookups(e2, { fetchFn: n.f, wait }); assert.equal(get(e2, 'k1').email, ''); // another profile's email is not used
 });

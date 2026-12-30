@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.15.2
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.16.0
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0011 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -30,6 +30,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ❌ CES/NRF badge QR codes hold only name + company: email and LinkedIn come from the search (v1.15.0) or the scanner types them
 - ✅ v1.14.0 Viral invitation (Olivier 2026-12-30: the introduction email must bring scanned people to the app; approved sample): one button for B → /hi/<ref> → /scan; on LinkedIn registration the scanner is saved as B's first contact; counts (sent, invited, opened, accounts) on admin Users; no invitation when B already has an account; postal address in the footer (CAN-SPAM)
 - ✅ v1.15.0 Email + LinkedIn search after a scan (Olivier 2026-12-30, src/lookup.js, rules taken from EnricherPro v5.3): starts with the scan, the cron does the rest. Services run in this order, each only when its secret is set: Apollo (optional), Serper (LinkedIn from Google results), Snov.io (company → domain → email), MillionVerifier (mailbox exists). A sure match (right company, full name in the address, mailbox confirmed) fills the contact, and the introduction then goes out; anything less is shown as "Is this …?" to confirm. Addresses are never invented; catch-all proves nothing. 30-day cache, limits LOOKUP_USER_DAY 150 / LOOKUP_DAY 600, switch LOOKUP. Contacts saved before it are only searched by button, and that never sends the introduction by itself
+- ✅ v1.16.0 In doubt, the scanner chooses the person (Olivier 2026-12-30): up to 6 people with photo, name, title/company and source, or "None of these". Photos from Google Images through Serper (same key, 1 more search): beside a LinkedIn profile only when the photo comes from that profile. No face recognition; photos are linked, not copied, and dropped after the choice. After the choice Apollo is asked for the email of exactly that profile
 - ✅ Test badges (l4e.us/AKL/TEST01 Christelle, TEST02 Olivier; and the first pair): accepted even for your own name, never introduced automatically
 - ❌ Search is off until Olivier saves the keys: SNOVIO_CLIENT_ID, SNOVIO_CLIENT_SECRET, MILLIONVERIFIER_API_KEY, SERPER_API_KEY. Not yet run against the real services from the app
 - ✅ v1.15.2 Introduction email carries the "not associated with CES" notice when the event name contains CES (Olivier 2026-12-30)
