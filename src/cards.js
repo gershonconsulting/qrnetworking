@@ -91,7 +91,7 @@ const vUn = s => String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '
 // Turn raw QR text into contact fields. `origin` lets us recognise our own badge links.
 export function parseScan(raw, origin = '') {
   const text = String(raw || '').trim();
-  const out = { name: '', title: '', company: '', email: '', phone: '', linkedin_url: '', website: '', notes: '', raw: text.slice(0, 4000), token: '' };
+  const out = { name: '', title: '', company: '', email: '', phone: '', linkedin_url: '', website: '', notes: '', raw: text.slice(0, 4000), token: '', badge: false };
   if (!text) return out;
 
   // Our own badge / card link: https://www.qrnetworking.com/c/<token>
@@ -151,6 +151,7 @@ export function parseScan(raw, origin = '') {
       out.name = [words(first), words(last)].filter(Boolean).join(' ');
       out.company = words(company);
       out.website = '';
+      out.badge = true; // a trade-show badge: counts for the ranking
       return out;
     }
   }

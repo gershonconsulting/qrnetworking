@@ -5,12 +5,15 @@
   function load() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function store(a) { try { a.length ? localStorage.setItem(KEY, JSON.stringify(a)) : localStorage.removeItem(KEY); return true; } catch (e) { return false; } }
   // Exact text match: the same badge scanned twice is one scan.
-  function add(raw, event) {
+  // typed = pasted instead of read by the camera: saved, but gives no points.
+  function add(raw, event, typed) {
     var a = load(); raw = String(raw || '').trim().slice(0, 4000);
     if (!raw) return 'empty';
-    if (a.some(function (s) { return s.raw === raw; })) return 'again';
+    var old = a.filter(function (s) { return s.raw === raw; })[0];
+    if (old) { if (old.typed && !typed) { delete old.typed; store(a); } return 'again'; }
     if (a.length >= MAX) return 'full';
-    a.push({ raw: raw, event: event || '' });
+    var s = { raw: raw, event: event || '' }; if (typed) s.typed = true;
+    a.push(s);
     return store(a) ? 'added' : 'blocked';
   }
   window.QRNScans = { load: load, store: store, add: add };
@@ -32,9 +35,9 @@
     $('n').textContent = n; $('nword').textContent = n === 1 ? 'badge scanned' : 'badges scanned';
     $('reg').style.display = n ? 'block' : 'none';
   }
-  function guestScan(text) {
-    var r = add(text, ev.value.trim());
-    st.textContent = { added: 'Got it! Scan the next badge, or register to see your contacts.', again: 'You already scanned this one.', full: 'You have ' + MAX + ' scans waiting. Register to save them.', blocked: 'This browser is blocking storage (private mode?). Register with LinkedIn first, then scan.', empty: 'Nothing was read. Try again.' }[r];
+  function guestScan(text, typed) {
+    var r = add(text, ev.value.trim(), typed);
+    st.textContent = { added: 'Got it! Scan the next badge, or register to see your contacts and your rank.', again: 'You already scanned this one.', full: 'You have ' + MAX + ' scans waiting. Register to save them.', blocked: 'This browser is blocking storage (private mode?). Register with LinkedIn first, then scan.', empty: 'Nothing was read. Try again.' }[r];
     if (r === 'added' && navigator.vibrate) navigator.vibrate(80);
     count();
     return r;
@@ -95,7 +98,7 @@
     if (!ev.value) { try { ev.value = localStorage.getItem(EV) || ''; } catch (e) {} }
     ev.onchange = function () { try { localStorage.setItem(EV, ev.value.trim()); } catch (e) {} };
     ev.onchange();
-    f.onsubmit = function (e) { e.preventDefault(); if (guestScan($('manual').value) === 'added') $('manual').value = ''; };
+    f.onsubmit = function (e) { e.preventDefault(); if (guestScan($('manual').value, true) === 'added') $('manual').value = ''; };
     count();
   }
 })();

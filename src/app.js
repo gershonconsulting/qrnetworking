@@ -8,6 +8,7 @@ import { sendEmail } from './mail.js';
 import { lookupOnScan, isTestBadge, lookupBox, lookupAction } from './lookup.js';
 import { introOnScan, introBox, introAction, introNotice, introStats } from './intro.js';
 import { paymentsLive, canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
+import { award, scoreOf, myRank, rankLine, rankBox, prizeBanner, standings, POINTS } from './rank.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
 const go = (path, m, e) => redirect(path + (m ? (path.includes('?') ? '&' : '?') + 'm=' + encodeURIComponent(m) : '') + (e ? (path.includes('?') || m ? '&' : '?') + 'e=' + encodeURIComponent(e) : ''));
@@ -18,7 +19,7 @@ const clip = (s, n = 200) => String(s ?? '').trim().slice(0, n);
 export async function findCard(env, token) {
   const u = await env.DB.prepare('SELECT card_token, name, title, company, email, phone, linkedin_url, li_picture AS picture, active FROM users WHERE card_token = ?').bind(token).first();
   if (u) return u.active ? { ...u, kind: 'user' } : null;
-  const a = await env.DB.prepare('SELECT a.card_token, a.name, a.title, a.company, a.email, a.phone, a.linkedin_url, a.event_id, e.name AS event_name, u.li_picture AS picture FROM attendees a JOIN events e ON e.id = a.event_id LEFT JOIN users u ON u.id = a.user_id WHERE a.card_token = ?').bind(token).first();
+  const a = await env.DB.prepare('SELECT a.card_token, a.name, a.title, a.company, a.email, a.phone, a.linkedin_url, a.event_id, e.name AS event_name, e.created_by AS event_owner, u.li_picture AS picture FROM attendees a JOIN events e ON e.id = a.event_id LEFT JOIN users u ON u.id = a.user_id WHERE a.card_token = ?').bind(token).first();
   return a ? { ...a, kind: 'attendee' } : null;
 }
 
@@ -52,7 +53,7 @@ async function home(env, user, url, origin) {
   const evCount = await env.DB.prepare('SELECT COUNT(*) AS n FROM events WHERE created_by = ?').bind(user.id).first();
   return appPage({
     title: 'Home', user, active: 'home',
-    head: WAITING_JS, body: `${flash(url)}${WAITING}${modeSwitch('user')}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Your networking dashboard: scan badges, show your QR card, follow up.</p></div>
+    head: WAITING_JS, body: `${flash(url)}${WAITING}${modeSwitch('user')}${await rankBox(env, user)}${prizeBanner(env)}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Your networking dashboard: scan badges, show your QR card, follow up.</p></div>
 <div class="grid2" style="gap:16px">
   <div class="card stack"><h2>Scan a badge</h2><p class="muted small" style="margin:6px 0 0">Opens your phone camera. Works with QRNetworking badges, vCards and most event badges.</p><a class="btn block" href="/app/scan">Open scanner</a>
   <div class="spread"><div class="stat"><span class="muted small">Contacts saved</span><b>${c.n}</b><span class="small muted">${usageLine(user, paymentsLive(env))} · <a href="/app/plan">My plan</a></span></div><a class="btn ghost sm" href="/app/contacts">My contacts</a></div></div>
@@ -96,10 +97,11 @@ ${guest ? `<div id="reg" class="stack" style="display:none"><div style="text-ali
 }
 const WAITING = '<div id="waiting" class="notice" style="display:none;margin-bottom:16px"><b id="waitn"></b> scanned before you signed in, still on this phone. <a href="/app/claim">Add to my contacts</a></div>';
 
-function scanPage(user, url, choices = [], current = '') {
+async function scanPage(env, user, url, choices = [], current = '') {
   return appPage({
     title: 'Scan', user, active: 'scan', head: SCANNER_JS,
     body: `${flash(url)}${WAITING}<div class="head"><h1>Scan a badge</h1><p class="sub">Point your camera at the QR code. The contact is saved as soon as it is read.</p></div>
+<div style="max-width:560px">${await rankBox(env, user)}${prizeBanner(env)}</div>
 ${scannerBox({ event: current, choices })}`,
   });
 }
@@ -116,15 +118,19 @@ function claimPage(user) {
 async function claimScans(req, env, user, origin) {
   const f = await req.json().catch(() => ({}));
   const scans = (Array.isArray(f?.scans) ? f.scans : []).slice(0, 5); // keeps each request under D1's query limit
-  let done = 0;
+  let done = 0, limit = false;
+  const scores = [];
   for (const s of scans) {
     const raw = clip(s?.raw, 4000);
     if (raw) {
-      if ((await saveScan(env, user, raw, clip(s.event, 120), origin)).limit) return json({ done, limit: true });
+      const r = await saveScan(env, user, raw, clip(s.event, 120), origin);
+      if (r.score && !s.typed) scores.push(r.score);
+      if (r.limit) { limit = true; break; }
     }
     done++;
   }
-  return json({ done });
+  await award(env, user, scores);
+  return json(limit ? { done, limit } : { done });
 }
 
 // A trade-show badge with the user's own full name, and a company that does not contradict it (shows cut long names short).
@@ -134,7 +140,8 @@ export function isOwnBadge(user, p) {
   return a.includes(' ') && a === n(p.name) && (!c || !d || c.startsWith(d) || d.startsWith(c));
 }
 
-// Save one scanned QR text. Returns { id, m } or { limit } or { error }.
+// Save one scanned QR text. Returns { id, m, score } or { limit, score } or { error }. A scan past the plan limit still scores:
+// the ranking must never depend on paying.
 async function saveScan(env, user, raw, evName, origin) {
   const p = parseScan(raw, origin);
   if (p.token) {
@@ -142,17 +149,19 @@ async function saveScan(env, user, raw, evName, origin) {
     if (!card) return { error: 'This QRNetworking badge does not exist anymore.' };
     if (card.card_token === user.card_token) return { error: 'That is your own card.' };
     const id = await saveCardAsContact(env, user, card, evName);
-    return id === 'LIMIT' ? { limit: true } : { id, m: `Saved ${card.name || 'contact'}.` };
+    const score = scoreOf(user, p, card);
+    return id === 'LIMIT' ? { limit: true, score } : { id, m: `Saved ${card.name || 'contact'}.`, score: score && { ...score, contact_id: id } };
   }
   if (!isTestBadge(p.raw) && isOwnBadge(user, p)) return { error: 'That is your own badge. Scan the badge of the person you are meeting.' };
+  const score = scoreOf(user, p);
   const dup = p.raw && await env.DB.prepare('SELECT id, name FROM contacts WHERE user_id = ? AND raw = ?').bind(user.id, p.raw).first();
-  if (dup) return { id: dup.id, m: `${dup.name || 'This badge'} is already in your contacts.` };
-  if (!canSave(env, user)) return { limit: true };
+  if (dup) return { id: dup.id, m: `${dup.name || 'This badge'} is already in your contacts.`, score: score && { ...score, contact_id: dup.id } };
+  if (!canSave(env, user)) return { limit: true, score };
   const id = 'k' + randomId(10), t = now();
   await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at,intro,lookup)
     VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, evName, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t, isTestBadge(p.raw) ? null : introOnScan(env), lookupOnScan(env, p)).run();
   await countSave(env, user);
-  return { id, m: p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.' };
+  return { id, m: p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.', score: score && { ...score, contact_id: id } };
 }
 
 async function handleScan(req, env, user, origin) {
@@ -162,9 +171,10 @@ async function handleScan(req, env, user, origin) {
   const evName = clip(f.event, 120);
   const ck = { 'set-cookie': setCookie('qn_ev', encodeURIComponent(evName), { maxAge: evName ? 60 * 60 * 24 * 30 : 0, secure: new URL(req.url).protocol === 'https:' }) };
   const r = await saveScan(env, user, raw, evName, origin);
+  const scored = f.raw ? await award(env, user, [r.score]) : 0; // pasted text gives no points
   if (r.limit) return redirect('/app/plan?e=' + encodeURIComponent('You used your included contacts. Get a pack or a Show Pass to keep scanning. Badges from QRNetworking events stay free.'), ck);
   if (r.error) return go('/app/scan', '', r.error);
-  return redirect('/app/contacts/' + r.id + '?m=' + encodeURIComponent(r.m), ck);
+  return redirect('/app/contacts/' + r.id + '?m=' + encodeURIComponent(r.m + (scored ? ` +${POINTS} points. ${rankLine(await myRank(env, user))}` : '')), ck);
 }
 
 // ---------------- contacts ----------------
@@ -472,6 +482,7 @@ async function adminPage(env, user, url) {
   return appPage({
     title: 'Users', user, active: 'admin',
     body: `${flash(url)}<div class="head"><h1>Users</h1><p class="sub">Create accounts for attendees, staff and other organizers.</p></div>
+${await standings(env)}
 ${await introStats(env)}
 <div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Contacts</th><th>Last sign-in</th><th></th></tr></thead><tbody>${users.map(u => `<tr>
 <td><div class="row" style="flex-wrap:nowrap">${avatar(u.name, u.li_picture)}<div><b>${esc(u.name || '—')}</b><div class="small muted">${esc(u.email || (u.id === 'owner' ? 'built-in owner' : ''))}${u.li_sub ? ' · LinkedIn' : ''}</div></div></div></td>
@@ -568,7 +579,7 @@ export async function appRoutes(req, env, url, user, origin) {
   if (p === '/app/plan') return html(planPage(env, user, url));
   if (p === '/app/plan/buy' && m === 'POST') return buy(req, env, user, origin);
   if (p === '/app/manage') return html(await managerDashboard(env, user, url));
-  if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(scanPage(user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
+  if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(await scanPage(env, user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
   if (p === '/app/claim') return m === 'POST' ? claimScans(req, env, user, origin) : html(claimPage(user));
   if (p === '/app/contacts') return html(await contactsPage(env, user, url));
   if (p === '/app/contacts.csv') return exportContacts(env, user, 'csv');

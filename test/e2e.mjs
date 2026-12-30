@@ -171,6 +171,25 @@ const l4e = who => guest('/app/scan', { method: 'POST', form: { raw: 'https://l4
 r = await l4e('GUEST/GIL/GUESTCO'); ok(r.loc.startsWith('/app/scan?e=') && r.loc.includes('your%20own%20badge'), 'own show badge refused', r.loc);
 r = await l4e('HOPPER/GRACE/NAVY'); const g1 = r.loc.split('?')[0]; r = await l4e('HOPPER/GRACE/NAVY'); ok(r.loc.startsWith(g1 + '?') && r.loc.includes('already'), 'same badge again opens the same contact', r.loc);
 
+console.log('points + rank');
+const mine = async who => ((await who('/app')).text.match(/(?:You are|You would be) #(\d+) using this app, with (\d+) scans?/) || []).slice(1).map(Number);
+let [rk, n0] = await mine(guest); ok(rk >= 1 && n0 === 3, 'guest has a rank; scans from before registering count, pasted ones apart', `#${rk} ${n0}`);
+r = await l4e('HOPPER/GRACE/NAVY'); ok(!r.loc.includes('points'), 'same badge gives no more points', r.loc);
+r = await guest('/app/scan', { method: 'POST', form: { manual: 'https://l4e.us/AKL/19645/TURING/ALAN/BLETCHLEY' } }); ok(/contacts\/k/.test(r.loc) && !r.loc.includes('points'), 'pasted badge is saved but gives no points');
+await claim([{ raw: 'https://l4e.us/AKL/19645/CURIE/MARIE/RADIUM', typed: true }]); ok((await mine(guest))[1] === 3, 'badge pasted before registering gives no points');
+r = await l4e('NOETHER/EMMY/ALGEBRA'); ok(r.loc.includes('10%20points') && r.loc.includes('with%204%20scans'), 'points and rank shown after a scan', r.loc);
+await guest(r.loc.split('?')[0], { method: 'POST', form: { delete: '1' } }); r = await l4e('NOETHER/EMMY/ALGEBRA'); ok(!r.loc.includes('points') && (await mine(guest))[1] === 4, 'deleting and scanning again gives nothing');
+await guest('/app/scan', { method: 'POST', form: { raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Not A Badge\nEND:VCARD' } }); ok((await mine(guest))[1] === 4, 'other QR codes give no points');
+r = await guest('/app/events', { method: 'POST', form: { name: 'Gil Own' } }); const gev = r.loc.match(/events\/(e[a-z0-9]+)/)[1];
+await guest(`/app/events/${gev}/import`, { method: 'POST', form: { csv: 'Name,Company\nMade Up,Fake\n' } });
+const fake = (await guest(`/app/events/${gev}`)).text.match(/\/app\/badge\/([a-z0-9]+)/)[1];
+r = await guest('/app/scan', { method: 'POST', form: { raw: `${BASE}/c/${fake}` } }); ok(/contacts\/k/.test(r.loc) && (await mine(guest))[1] === 4, 'badges of your own event give no points');
+await guest(`/c/${fake}/save`, { method: 'POST' }); ok((await mine(guest))[1] === 4, 'not from the card page either');
+r = await owner('/app/admin'); ok(r.text.includes('Top scanners') && r.text.includes('Found by search') && r.text.includes(gemail), 'admin sees the top scanners');
+r = await guest('/app'); ok(!r.text.includes(gemail.replace('g', 'm')), 'no other names beside my rank');
+{ const on = process.env.CONTEST === 'on'; r = await anon('/prize'); ok(on ? r.status === 200 && r.text.includes('No purchase necessary') : r.status === 404, on ? 'prize rules page' : 'prize rules hidden');
+  r = await anon('/scan'); ok(r.text.includes('id="prize"') === on, on ? 'prize shown on the scanner' : 'prize not announced'); }
+
 console.log('email + LinkedIn search (needs dummy SERPER_API_KEY in .dev.vars; no real service is reached)');
 r = await guest(g1); ok(r.text.includes('Looking for the email address') || r.text.includes('Nothing reliable was found'), 'search starts with the scan');
 r = await guest(g1 + '/lookup'); ok(r.status === 200 && 'busy' in JSON.parse(r.text), 'page can ask if the search is done');

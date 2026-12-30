@@ -39,6 +39,10 @@ INTRO_FROM = "QRNetworking <introductions@qrnetworking.com>"
 INTRO_DEFAULT_EVENT = "CES 2027"
 INTRO_DEFAULT_UNTIL = "2027-01-12"
 
+# Prize for the top scanner (src/rank.js). "off" hides the prize and its rules; the ranking itself is always on.
+CONTEST = "off"
+CONTEST_END = "2027-01-10T08:00:00.000Z" # January 9, 2027, end of day in Las Vegas
+
 # Email + LinkedIn search after a scan (src/lookup.js). Runs only with its secrets below; LOOKUP = "off" stops it.
 # New people searched per day: per scanner and in total (protects the credits)
 LOOKUP = "on"

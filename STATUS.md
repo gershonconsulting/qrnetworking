@@ -1,7 +1,7 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.16.2
-Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0011 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.17.0
+Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0012 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
@@ -36,7 +36,9 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ❌ Search is off until Olivier saves the keys: SNOVIO_CLIENT_ID, SNOVIO_CLIENT_SECRET, MILLIONVERIFIER_API_KEY, SERPER_API_KEY. Not yet run against the real services from the app
 - ✅ v1.15.2 Introduction email carries the "not associated with CES" notice when the event name contains CES (Olivier 2026-12-30)
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
-- ✅ Tests: npm test 38/38, e2e 138/138 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ v1.17.0 Points and rank by scans (Olivier 2026-12-30, src/rank.js): "You are #3 using this app, with 42 scans" on the dashboard, the scanner and after each scan. 10 points per different badge, once (table badge_scans, kept when a contact is deleted). Counts only camera reads of QRNetworking badges and trade-show badge links; not pasted text, vCards, test badges, your own badge or badges of an event you created. Other users' names are never shown; the Gershon team is not ranked; a scan past the plan limit still scores. Admin Users page lists the top 20 with warning signs: a made-up QR code cannot be detected, so check them before giving a prize
+- ❌ Prize for the top scanner (Ray-Ban Meta smart glasses, ends Jan 9, 2027 11:59 pm Pacific, winner told Jan 10): banner + rules page /prize are built but HIDDEN until Olivier approves the text; then set CONTEST = "on" in wrangler.toml. Rules not lawyer-reviewed. Do not switch on Stripe live payments before it ends: paid scans would make it a paid contest
+- ✅ Tests: npm test 47/47, e2e 151/151 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 - ✅ v1.13.1 Scanner reads only the badge inside the red frame (before, a badge beside it, even off screen, could be read); your own show badge is refused; the same badge scanned again opens the existing contact
 
