@@ -26,7 +26,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.12.1 Homepage opens on one huge round "Scan Badge" button (Olivier's pick, 2026-12-30) → /scan, no account; organizer sections stay below
 - ✅ v1.12.0 Stripe test keys no longer block anyone: limits and Checkout start only with live-mode keys, or with var PAYMENTS_TEST=1 to try test cards
 - ✅ v1.13.0 Introduction emails (Olivier 2026-12-30, src/intro.js): after a scan, ONE shared email To A (scanner) and B (scanned) from introductions@qrnetworking.com (verified in Resend), subject "Connection At <event> - A (Company) - B (Company)", LinkedIn links, "in common" part by OpenAI (gpt-6-luna, var OPENAI_MODEL) from titles + companies only. Cron every minute, 2 min after the last edit; once per pair of people; 200 per scanner per day; opt-out /introductions/stop. Waits until A has company + LinkedIn URL (My card) and B has an email. Contacts saved before the feature are never sent unless A presses the button. Switch: var INTRO_EMAILS off/auto/confirm (Olivier chose auto, shared email); INTRO_DEFAULT_EVENT = CES 2027 for scans without event before 2027-01-12
-- ❌ Introduction emails start only once Worker secret OPENAI_API_KEY exists (Olivier pastes it)
+- ✅ Secret OPENAI_API_KEY saved by Olivier (2026-12-30), so introductions are on. ❌ First real email (OpenAI + Resend keys end to end) not confirmed yet
 - ❌ CES/NRF badge QR codes hold only name + company: the scanner has to type B's email. No email finder (never guess addresses)
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
 - ✅ Tests: npm test 25/25, e2e 121/121 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
