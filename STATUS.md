@@ -34,6 +34,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ❌ Not ported (on purpose): guessed emails/LinkedIn URLs with "accuracy" scores (they were invented, not verified), Firebase Analytics. Mobile app = later (Olivier: web first)
 - ❌ The original Flutter code hard-codes the old LinkedIn client secret: it is not committed here; rotate it
 - ✅ v1.11.0 New-user email alert (Olivier 2026-12-11, src/mail.js): on LinkedIn sign-up, email to NOTIFY_EMAIL or else every active admin; sender notifications@gershon.ai (verified in Resend). Same sender for invite emails
+- ✅ 2026-12-30 New-user alert goes to report@ (NOTIFY_EMAIL in wrangler.toml), standard subject
 - ❌ Secret RESEND_API_KEY (Resend, sending access, domain gershon.ai) to be pasted by Olivier in Cloudflare; until then no email is sent
 
 ## Known issues

@@ -17,6 +17,10 @@ export async function adminRecipients(env) {
   return [...new Set(r.map(x => x.email))];
 }
 
+// Subject standard: the CLIENT part is a company, never a person.
+const FREE_MAIL = /^(gmail|googlemail|outlook|hotmail|live|yahoo|ymail|icloud|me|mac|aol|gmx|proton|protonmail|orange|free|wanadoo|laposte|sfr)\./;
+const companyOf = email => { const d = String(email || '').toLowerCase().split('@')[1] || ''; return !d || FREE_MAIL.test(d) ? 'Unknown company' : d; };
+
 // Never throws: a failed alert must not break sign-up.
 export async function notifyNewUser(env, u, origin, how = 'Sign in with LinkedIn') {
   try {
@@ -27,6 +31,6 @@ export async function notifyNewUser(env, u, origin, how = 'Sign in with LinkedIn
     const lines = [['Name', u.name], ['Email', u.email], ['How', how], ['Account', u.id], ['Total users', String(total)]].filter(x => x[1]);
     const text = `New user on QRNetworking.com\n\n${lines.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nUsers: ${origin}/app/admin\n`;
     const htmlBody = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#141821"><p><b>New user on QRNetworking.com</b></p><table cellpadding="4">${lines.map(([k, v]) => `<tr><td style="color:#6B7180">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><p><a href="${esc(origin)}/app/admin">Open Users</a></p></div>`;
-    return await sendEmail(env, to, `New QRNetworking user: ${who}`, text, htmlBody);
+    return await sendEmail(env, to, `QRNetworking by Gershon.AI - ${companyOf(u.email)} - New registration - ${who}`, text, htmlBody);
   } catch { return false; }
 }
