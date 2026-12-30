@@ -42,6 +42,7 @@ r = await anon('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), '/app
 r = await anon('/c/nonexistent1'); ok(r.status === 404, 'unknown card 404');
 r = await anon('/'); ok(/class="gscan" href="\/scan"/.test(r.text) && r.text.includes('Scan<br>Badge'), 'homepage has the big Scan Badge button');
 r = await anon('/login'); ok(r.status === 200 && r.text.includes('Continue with LinkedIn') && !r.text.includes('type="password"') && !r.text.includes('name="email"'), 'LinkedIn is the only way to register or sign in');
+for (const p of ['/', '/scan', '/login', '/pricing', '/privacy', '/terms', '/c/demo', '/introductions/stop']) { r = await anon(p); ok(/<b>QRNetworking\.com is not associated with CES®\.<\/b>[^<]*not affiliated with[^<]*Consumer Technology Association[^<]*<\/p>\s*<\/footer>\s*<\/body>/.test(r.text), 'independence notice ends ' + p); }
 r = await anon('/scan?event=CES%202027'); ok(r.status === 200 && r.text.includes('data-mode="guest"') && r.text.includes('value="CES 2027"') && r.text.includes('next=%2Fapp%2Fclaim'), 'scanner is open without an account');
 r = await anon('/scanner.js'); ok(r.status === 200 && r.type.includes('javascript'), 'scanner script served'); r = await anon('/jsqr-1.4.0.js'); ok(r.status === 200, 'QR reader served from our own domain');
 r = await anon('/app/claim', { method: 'POST', headers: { 'content-type': 'application/json' } }); ok(r.status === 303 && r.loc.startsWith('/login'), 'saving scans needs registration');

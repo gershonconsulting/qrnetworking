@@ -1,6 +1,6 @@
 // Public pages: homepage, privacy, terms, and the card page a badge QR opens.
 import { esc, html } from './lib.js';
-import { publicPage, page, avatar, LOGO } from './ui.js';
+import { publicPage, page, avatar, LOGO, noticeHtml } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
 import { LI_ICON } from './auth.js';
 import { scannerBox, SCANNER_JS } from './app.js';
@@ -37,7 +37,7 @@ ${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every 
 <section class="gband"><div><div class="geye r">Running an event soon?</div><h2>Put QRNetworking on every badge.</h2><p>Start on your own in minutes, or let the Gershon.AI team in New York set it up for your trade show or conference.</p></div>
 <div class="gbc">${user ? '<a class="gb" href="/app/events">Create your event</a>' : `<a class="gb" href="/auth/linkedin?next=%2Fapp%2Fevents">${LI_ICON} Start with LinkedIn</a>`}<a class="gb2" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI →</a></div></section>
 </main>
-<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/pricing">Pricing</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a></footer>`;
+<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/pricing">Pricing</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a>${noticeHtml}</footer>`;
   return page({
     title: 'QRNetworking.com by Gershon.AI · Event networking with QR badges',
     bodyClass: 'home',
@@ -90,7 +90,7 @@ ${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" hre
 <p class="gsub" style="max-width:none;font-size:14px">One-time payments, no subscription. Packs never expire. Badge formats from NRF and CES (first name, last name, company) are read automatically.</p></section>
 <section class="gband"><div><div class="geye r">Start now</div><h2>Events up to 25 participants are free.</h2><p>Sign in with LinkedIn, create your event and print your badges today.</p></div>
 <div class="gbc"><a class="gb" href="${start}">${user ? 'Create your event' : `${LI_ICON} Start with LinkedIn`}</a><a class="gb2" href="mailto:hello@gershon.ai?subject=QRNetworking%20for%20my%20event">Talk to Gershon.AI →</a></div></section></main>
-<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/pricing">Pricing</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a></footer>`;
+<footer class="gfoot">QRNetworking.com · by <a href="https://gershon.ai">Gershon.AI</a> · Gershon Consulting · New York · <a href="/pricing">Pricing</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="mailto:privacy@qrnetworking.com">Contact</a>${noticeHtml}</footer>`;
   return page({
     title: 'Pricing · QRNetworking.com by Gershon.AI',
     bodyClass: 'home',
