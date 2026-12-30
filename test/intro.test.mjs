@@ -132,3 +132,10 @@ test('joining by email address without the link counts; near-matches and existin
   const e2 = makeEnv(), n2 = net(); user(e2, 'u1'); user(e2, 'u2', { email: 'bo@b.test' }); contact(e2, 'k1', 'u1'); await runIntros(e2, n2.f);
   assert.ok(!n2.mails[0].text.includes('/hi/') && !n2.mails[0].text.includes('invitation'));
 });
+
+test('CES introductions carry the independence notice, other events do not', async () => {
+  for (const [ev, want] of [['CES 2027', true], ['Success Summit', false]]) {
+    const env = makeEnv(), n = net(); user(env, 'u1'); contact(env, 'k1', 'u1', { event_name: ev }); await runIntros(env, n.f);
+    for (const body of [n.mails[0].text, n.mails[0].html]) assert.equal(body.includes('not associated with, endorsed by or sponsored by CES®'), want);
+  }
+});

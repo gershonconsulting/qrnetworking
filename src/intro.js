@@ -69,6 +69,8 @@ export async function inCommon(env, a, b, event, fetchFn = fetch) {
 // The introduction comes first; then one invitation for B to use the app (inviteUrl is empty when B already has an account).
 // It promotes the app, so US rules (CAN-SPAM) ask for a postal address, an opt-out and saying that it is an invitation.
 const POSTAL = 'Gershon Consulting LLC, 322 W 52nd Street, Suite 158, New York, NY 10019, USA';
+// Olivier 2026-12-30: say clearly that the app is not associated with CES.
+const CES_NOTICE = 'QRNetworking.com is an independent app and is not associated with, endorsed by or sponsored by CES® or the Consumer Technology Association. CES® is a registered trademark of the Consumer Technology Association.';
 export function introEmail({ a, b, event, common, stopUrl, inviteUrl = '' }) {
   const first = p => oneLine(p.name, 80).split(' ')[0];
   const met = `You just met${event ? ' at ' + event : ''}. Let me introduce you to each other.`;
@@ -76,6 +78,7 @@ export function introEmail({ a, b, event, common, stopUrl, inviteUrl = '' }) {
   const role = p => [p.title, p.company].map(x => oneLine(x)).filter(Boolean).join(', ');
   const why = `You receive this email because ${oneLine(a.name, 80)} scanned ${oneLine(b.name, 80)}'s badge with QRNetworking.com.${inviteUrl ? ' It includes an invitation to use our app.' : ''}`;
   const postal = POSTAL;
+  const notice = /\bCES\b/i.test(event) ? CES_NOTICE : '';
   const pitch = `${first(b)}, who will you meet next?`;
   const offer = `Scan their badge with your phone, like ${first(a)} did with yours. QRNetworking keeps the contact and can introduce you to each other by email.`;
   const small = `Nothing to install, and your first 20 contacts are free. Register with LinkedIn and ${first(a)} will already be in your contacts.`;
@@ -83,14 +86,14 @@ export function introEmail({ a, b, event, common, stopUrl, inviteUrl = '' }) {
     ...[a, b].map(p => `${oneLine(p.name, 80)}\n${role(p) ? role(p) + '\n' : ''}${link(p).label}: ${link(p).url}`),
     ...(common.length ? ['What you have in common (written by AI from your job titles and companies):\n' + common.map(c => '- ' + c).join('\n')] : []),
     ...(inviteUrl ? [`${pitch}\n${offer}\nScan my next badge: ${inviteUrl}\n${small}`] : []),
-    'Enjoy the conversation,\nQRNetworking.com by Gershon.AI', `${why}\nNo more introductions: ${stopUrl}\n${postal}`].join('\n\n') + '\n';
+    'Enjoy the conversation,\nQRNetworking.com by Gershon.AI', `${why}\nNo more introductions: ${stopUrl}\n${postal}`, ...(notice ? [notice] : [])].join('\n\n') + '\n';
   const card = p => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border:1px solid #E4E7EC;border-radius:12px"><tr><td style="padding:16px 18px"><div style="font-size:17px;font-weight:bold">${esc(oneLine(p.name, 80))}</div>${role(p) ? `<div style="color:#5B6472;margin-top:2px">${esc(role(p))}</div>` : ''}<div style="margin-top:12px"><a href="${esc(link(p).url)}" style="display:inline-block;background:#0A66C2;color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:14px;font-weight:bold">${link(p).label}</a></div></td></tr></table>`;
   const htmlBody = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#141821;max-width:560px;margin:0 auto">
 <p>Hi ${esc(first(a))} and ${esc(first(b))},</p><p>${esc(met)}</p>${card(a)}${card(b)}
 ${common.length ? `<p style="margin:20px 0 6px;font-weight:bold">What you have in common</p><ul style="margin:0;padding-left:20px">${common.map(c => `<li style="margin-bottom:6px">${esc(c)}</li>`).join('')}</ul><p style="font-size:12px;color:#5B6472;margin:6px 0 0">Written by AI from your job titles and companies.</p>` : ''}
 ${inviteUrl ? `<div style="margin:26px 0 0;padding:22px 20px;border-radius:14px;background:#0E1726;color:#fff;text-align:center"><div style="font-size:20px;font-weight:bold">${esc(pitch)}</div><p style="margin:8px 0 18px;color:#D9DCE6">${esc(offer)}</p><a href="${esc(inviteUrl)}" style="display:inline-block;background:#FE1B04;color:#fff;text-decoration:none;padding:14px 28px;border-radius:999px;font-size:16px;font-weight:bold">Scan my next badge</a><p style="margin:16px 0 0;font-size:13px;color:#B8BECC">${esc(small)}</p></div>` : ''}
 <p style="margin-top:22px">Enjoy the conversation,<br><b>QRNetworking.com</b> by Gershon.AI</p>
-<p style="font-size:12px;color:#5B6472;border-top:1px solid #E4E7EC;padding-top:12px">${esc(why)} <a href="${esc(stopUrl)}" style="color:#5B6472">No more introductions</a><br>${esc(postal)}</p></div>`;
+<p style="font-size:12px;color:#5B6472;border-top:1px solid #E4E7EC;padding-top:12px">${esc(why)} <a href="${esc(stopUrl)}" style="color:#5B6472">No more introductions</a><br>${esc(postal)}</p>${notice ? `<p style="font-size:12px;color:#5B6472;margin-top:10px">${esc(notice)}</p>` : ''}</div>`;
   return { subject: introSubject(a, b, event), text, html: htmlBody };
 }
 

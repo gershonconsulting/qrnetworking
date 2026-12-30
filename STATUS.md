@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.15.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.15.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0011 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -32,6 +32,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.15.0 Email + LinkedIn search after a scan (Olivier 2026-12-30, src/lookup.js, rules taken from EnricherPro v5.3): starts with the scan, the cron does the rest. Services run in this order, each only when its secret is set: Apollo (optional), Serper (LinkedIn from Google results), Snov.io (company → domain → email), MillionVerifier (mailbox exists). A sure match (right company, full name in the address, mailbox confirmed) fills the contact, and the introduction then goes out; anything less is shown as "Is this …?" to confirm. Addresses are never invented; catch-all proves nothing. 30-day cache, limits LOOKUP_USER_DAY 150 / LOOKUP_DAY 600, switch LOOKUP. Contacts saved before it are only searched by button, and that never sends the introduction by itself
 - ✅ Test badges (l4e.us/AKL/TEST01 Christelle, TEST02 Olivier; and the first pair): accepted even for your own name, never introduced automatically
 - ❌ Search is off until Olivier saves the keys: SNOVIO_CLIENT_ID, SNOVIO_CLIENT_SECRET, MILLIONVERIFIER_API_KEY, SERPER_API_KEY. Not yet run against the real services from the app
+- ✅ v1.15.1 Introduction email carries the "not associated with CES" notice when the event name contains CES (Olivier 2026-12-30)
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
 - ✅ Tests: npm test 27/27, e2e 123/123 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
