@@ -1,7 +1,7 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.13.1
-Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0009 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.14.0
+Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0009 and 0011 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
@@ -28,6 +28,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.13.0 Introduction emails (Olivier 2026-12-30, src/intro.js): after a scan, ONE shared email To A (scanner) and B (scanned) from introductions@qrnetworking.com (verified in Resend), subject "Connection At <event> - A (Company) - B (Company)", LinkedIn links, "in common" part by OpenAI (gpt-6-luna, var OPENAI_MODEL) from titles + companies only. Cron every minute, 2 min after the last edit; once per pair of people; 200 per scanner per day; opt-out /introductions/stop. Waits until A has company + LinkedIn URL (My card) and B has an email. Contacts saved before the feature are never sent unless A presses the button. Switch: var INTRO_EMAILS off/auto/confirm (Olivier chose auto, shared email); INTRO_DEFAULT_EVENT = CES 2027 for scans without event before 2027-01-12
 - ✅ Secret OPENAI_API_KEY saved by Olivier (2026-12-30), so introductions are on. ❌ First real email (OpenAI + Resend keys end to end) not confirmed yet
 - ❌ CES/NRF badge QR codes hold only name + company: the scanner has to type B's email. No email finder (never guess addresses)
+- ✅ v1.14.0 Viral invitation (Olivier 2026-12-30: the introduction email must bring scanned people to the app; approved sample): one button for B → /hi/<ref> → /scan; on LinkedIn registration the scanner is saved as B's first contact; counts (sent, invited, opened, accounts) on admin Users; no invitation when B already has an account; postal address in the footer (CAN-SPAM)
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
 - ✅ Tests: npm test 27/27, e2e 123/123 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
