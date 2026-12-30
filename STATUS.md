@@ -29,7 +29,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Secret OPENAI_API_KEY saved by Olivier (2026-12-30), so introductions are on. ❌ First real email (OpenAI + Resend keys end to end) not confirmed yet
 - ❌ CES/NRF badge QR codes hold only name + company: the scanner has to type B's email. No email finder (never guess addresses)
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
-- ✅ Tests: npm test 26/26, e2e 123/123 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 27/27, e2e 123/123 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 - ✅ v1.13.1 Scanner reads only the badge inside the red frame (before, a badge beside it, even off screen, could be read); your own show badge is refused; the same badge scanned again opens the existing contact
 
@@ -46,5 +46,5 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Secret RESEND_API_KEY saved by Olivier in Cloudflare (2026-12-30); alerts live. Stripe secrets also saved
 
 ## Known issues
-- Contacts are saved by QR text; CES 2027 badge format not yet checked on a real badge (parser follows CES 2026)
+- Contacts are saved by QR text; CES 2027 registration-email QR checked 2026-12-30: reads correctly (HTTPS://L4E.US/B5G/<confirmation id>/LAST/FIRST/COMPANY, all upper case, company cut to about 15 characters; no email, title or LinkedIn). A printed CES 2027 badge is not checked yet
 - Camera scanning needs HTTPS (works on the real domain / workers.dev, not on plain http)
