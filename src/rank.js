@@ -71,7 +71,7 @@ ${r.rank ? `<b class="mono" style="font-size:38px;line-height:1;color:#FF6A57">#
 
 // ---------------- the prize (hidden until CONTEST = "on") ----------------
 export function prizeBanner(env) {
-  return contestOpen(env) ? `<div class="notice" id="prize" style="margin-bottom:16px"><b>Scan the most badges, win ${PRIZE}.</b> The eligible person with the most scans when January 9 ends (Las Vegas time) wins. The winner is told on January 10. Free to take part, U.S. residents 18+. <a href="/prize">Rules</a></div>` : '';
+  return contestOpen(env) ? `<div class="notice" id="prize" style="margin-bottom:16px"><b>Scan the most badges, win ${PRIZE}.</b> The eligible person with the most scans when January 9 ends (Las Vegas time) wins. The winner is told on January 10. Free to take part, any country, 18+. Void where prohibited. <a href="/prize">Rules</a></div>` : '';
 }
 
 export function prizePage(user) {
@@ -81,15 +81,15 @@ export function prizePage(user) {
     body: `<div class="wrap" style="max-width:820px;margin-top:24px"><div class="card">
 <h1>Top scanner prize: official rules</h1><p class="sub">No purchase necessary. A purchase does not improve your chances of winning. Void where prohibited.</p>
 ${s('1. Who runs it', 'Gershon Consulting, 322 W 52nd Street, Suite 158, New York, NY 10019. Nobody else sponsors, runs or endorses this contest. That includes Ray-Ban, EssilorLuxottica, Meta, LinkedIn, CES and the Consumer Technology Association. Their names belong to them.')}
-${s('2. Who can win', 'Legal residents of the 50 United States or Washington, D.C., except Arizona, aged 18 or over, with a QRNetworking account. The Gershon Consulting team, their families and their households cannot win. Everyone else still gets a rank, but no prize.')}
+${s('2. Who can win', 'Anyone aged 18 or over with a QRNetworking account, in any country, except residents of Arizona (USA) and of any place where the law forbids this contest or requires us to register it first. The Gershon Consulting team, their families and their households cannot win. Everyone else still gets a rank, but no prize.')}
 ${s('3. Dates', 'Scans count from December 30, 2026 until January 9, 2027 at 11:59 pm Pacific Time. Our server clock decides. Scans made before you register count when you register, so register before the end.')}
 ${s('4. How to take part', `Scan badges with the camera in QRNetworking and register with LinkedIn. It is free. Each different badge gives ${POINTS} points, once. These do not count: pasted text, QR codes that are not event badges, test badges, your own badge, and badges from an event you created in the app. Ask people before you scan their badge, and follow the rules of the event you are at.`)}
 ${s('5. How the winner is chosen', 'The eligible person with the most points wins. Nothing is drawn at random. If two people have the same points, the one who reached them first wins.')}
 ${s('6. Fair play', 'We check the top scans before we give the prize. We remove scans of made-up or copied codes, scans made by software, and scans shared between accounts, and we may disqualify the person. We may ask the winner to confirm who they are and that they qualify.')}
-${s('7. The prize', `One pair of ${PRIZE} (Ray-Ban Meta Gen 2 Wayfarer or similar). Approximate retail value: $379. One prize in total. It cannot be exchanged for cash. If it is not available, we give a prize of the same value or more. We pay delivery in the United States and send it within 30 days after the winner is confirmed. The winner pays any tax due.`)}
+${s('7. The prize', `One pair of ${PRIZE} (Ray-Ban Meta Gen 2 Wayfarer or similar). Approximate retail value: $379. One prize in total. It cannot be exchanged for cash. If it is not available, or cannot be delivered or used in the country of the winner, we give a prize of the same value or more. We pay delivery and send it within 30 days after the winner is confirmed. The winner pays any tax and customs duty due.`)}
 ${s('8. How the winner is told', 'By email on January 10, 2027, at the address of their QRNetworking account. The winner has 7 days to answer. After that the prize goes to the next eligible person.')}
 ${s('9. Your data', 'We use your account and scan count to rank you and to contact the winner. Other users see no names. We publish the name of the winner only with their consent. To ask who won, write to us before February 28, 2027.')}
-${s('10. Other terms', 'If fraud or a technical problem makes the contest unfair, we may change, pause or end it, and we then choose the winner from the valid scans made until that moment. New York law applies. Questions: <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>.')}
+${s('10. Other terms', 'If fraud or a technical problem makes the contest unfair, we may change, pause or end it, and we then choose the winner from the valid scans made until that moment. New York law applies, without taking away rights that the law of your country gives you. Questions: <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>.')}
 </div></div>`,
   });
 }

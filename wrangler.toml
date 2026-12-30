@@ -40,7 +40,7 @@ INTRO_DEFAULT_EVENT = "CES 2027"
 INTRO_DEFAULT_UNTIL = "2027-01-12"
 
 # Prize for the top scanner (src/rank.js). "off" hides the prize and its rules; the ranking itself is always on.
-CONTEST = "off"
+CONTEST = "on" # approved by Olivier 2026-12-30, any country
 CONTEST_END = "2027-01-10T08:00:00.000Z" # January 9, 2027, end of day in Las Vegas
 
 # Email + LinkedIn search after a scan (src/lookup.js). Runs only with its secrets below; LOOKUP = "off" stops it.
