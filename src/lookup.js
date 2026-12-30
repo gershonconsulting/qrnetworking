@@ -12,7 +12,7 @@
 import { esc, now, isEmail, normLinkedIn, form, redirect, json } from './lib.js';
 
 const BUDGET = 40;        // outside calls per run (Workers free plan allows 50, the introductions share the cron run)
-const PER_CONTACT = 22;   // the most one contact can use
+const PER_CONTACT = 25;   // the most one contact can use
 const MAX_TRIES = 3;
 const minutesAgo = n => new Date(Date.now() - n * 60000).toISOString();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -161,29 +161,39 @@ export function domainFits(company, domain) {
   return base === co || base === full ? (base.length >= 6 ? 'yes' : 'maybe') : 'maybe';
 }
 
+const DIRECTORY = /(^|\.)(linkedin|facebook|instagram|x|twitter|youtube|wikipedia|crunchbase|bloomberg|zoominfo|rocketreach|apollo|glassdoor|indeed|yelp|dnb|pitchbook|amazon|github)\.(com|org|io)$/;
 async function companyDomain(env, call, p, wait, note) {
   const co = slug(p.company);
-  let domain = '';
+  let domain = '', byTitle = '';
   if (env.SNOVIO_CLIENT_ID && env.SNOVIO_CLIENT_SECRET) {
     try { domain = String((await snov(env, call, 'company-domain-by-name', { names: [p.company] }, wait))[0]?.result?.domain || '').toLowerCase(); } catch (e) { note(e); }
   }
   if (!domain && env.SERPER_API_KEY) {
     try {
       for (const r of await google(env, call, `${p.company} official website`)) {
-        const host = new URL(r.link).hostname.replace(/^www\./, ''), base = fold(host.split('.')[0]);
+        const u = new URL(r.link), host = u.hostname.replace(/^www\./, ''), base = fold(host.split('.')[0]);
         if (base === co || (maybeCut(p.company) && base.startsWith(fold(p.company)))) { domain = host; break; }
+        // A home page that carries the company's name, whatever the address is (All3Media America = all3a.com). Never sure by itself.
+        if (!byTitle && u.pathname === '/' && co.length >= 6 && fold(r.title).includes(maybeCut(p.company) ? fold(p.company) : co) && !DIRECTORY.test(host)) byTitle = host;
       }
+      domain ||= byTitle;
     } catch (e) { note(e); }
   }
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || /^(gmail|yahoo|hotmail|outlook|aol|icloud|linkedin|facebook)\./.test(domain)) return null;
   const fits = domainFits(p.company, domain);
-  return { domain, sure: fits === 'yes' || (fits === 'maybe' && await siteSays(call, domain, co)) };
+  return { domain, named: domain === byTitle, sure: fits === 'yes' || (fits === 'maybe' && await siteSays(call, domain, co)) };
 }
 
 async function mailboxExists(env, call, email) { // 'ok' | 'catch_all' | 'invalid' | 'unknown' ...
   const d = await (await call('https://api.millionverifier.com/api/v3/?' + new URLSearchParams({ api: env.MILLIONVERIFIER_API_KEY, email, timeout: '15' }), {}, 20000)).json();
   if (d.error) throw new Error('api.millionverifier.com ' + String(d.error).slice(0, 60));
   return String(d.result || '').toLowerCase();
+}
+
+// true only when the verifier says so; without an answer the address stands.
+async function gone(env, call, email) {
+  if (!env.MILLIONVERIFIER_API_KEY) return false;
+  try { return ['invalid', 'disposable'].includes(await mailboxExists(env, call, email)); } catch (e) { console.error('lookup', e.message); return false; }
 }
 
 // ---------------- one person ----------------
@@ -224,6 +234,8 @@ export async function lookupPerson(env, p, { fetchFn = fetch, budget = { left: B
       weak = ''; // an address of another profile is not this person's
     } catch (e) { note(e); }
   }
+  // Apollo's "verified" can be out of date. An address that no longer exists is dropped, and the other formats are tried.
+  if (out.email && await gone(env, call, out.email)) { out.domain ||= out.email.split('@')[1]; Object.assign(out, { email: '', email_ok: false, email_valid: false }); }
   if (!out.email) {
     const c = out.domain ? { domain: out.domain, sure: true } : await companyDomain(env, call, p, wait, note);
     if (c) {
@@ -238,19 +250,19 @@ export async function lookupPerson(env, p, { fetchFn = fetch, budget = { left: B
       }
       if (!valid && env.MILLIONVERIFIER_API_KEY) {
         try {
-          const f = fold(p.first), l = fold(p.last);
-          // Only addresses with the full name: "jsmith@" may well exist and belong to someone else.
-          const tries = [...new Set([hit, ...(c.sure && f && l ? [`${f}.${l}@${c.domain}`, `${f}${l}@${c.domain}`, `${f}_${l}@${c.domain}`] : [])])].filter(Boolean);
-          for (const m of tries) {
-            const s = await mailboxExists(env, call, m);
-            if (s === 'ok') { hit = m; valid = true; break; }
-            if (s === 'invalid' || s === 'disposable') { if (m === hit) hit = ''; continue; }
-            if (s === 'catch_all') break;
-          }
+          const f = fold(p.first), l = fold(p.last), at = '@' + c.domain;
+          // The usual formats, each kept only when the mailbox is confirmed. "first@" is never tried: it can be anyone.
+          // "jsmith@" may belong to a namesake, so it stays a suggestion (fullNameEmail below).
+          const tries = [...new Set([hit, ...((c.sure || c.named) && f && l ? [f + '.' + l + at, f[0] + l + at, f + l + at, f + '_' + l + at] : [])])].filter(Boolean);
+          const first = tries.length ? await mailboxExists(env, call, tries[0]) : '';
+          // A server that accepts every address confirms nothing: no more formats, no more credits.
+          const says = first === 'ok' || first === 'catch_all' ? [first] : [first, ...await Promise.all(tries.slice(1).map(m => mailboxExists(env, call, m)))];
+          const i = says.indexOf('ok');
+          if (i >= 0) { hit = tries[i]; valid = true; } else if (['invalid', 'disposable'].includes(first)) hit = '';
         } catch (e) { note(e); }
       }
       if (hit) {
-        const good = valid && c.sure && fullNameEmail(hit, p.first, p.last);
+        const good = valid && (c.sure || c.named) && fullNameEmail(hit, p.first, p.last);
         Object.assign(out, { email: hit, email_ok: good && !several, email_good: good, email_valid: valid });
       }
     }
@@ -315,7 +327,8 @@ const parse = s => { try { return JSON.parse(s || '{}') || {}; } catch { return 
 async function emailOfPicked(env, p, r, { fetchFn, budget }) {
   const out = { ...r, errors: [] };
   try {
-    const a = await apollo(env, client(fetchFn, budget), { ...p, url: r.linkedin_url });
+    const call = client(fetchFn, budget), a = await apollo(env, call, { ...p, url: r.linkedin_url });
+    if (a?.email && await gone(env, call, a.email)) a.email = '';
     if (a) Object.assign(out, { title: a.title, ...(a.email ? { email: a.email, email_ok: true, email_valid: true } : {}) });
   } catch (e) { console.error('lookup', e.message); out.errors.push(e.message); }
   return out;

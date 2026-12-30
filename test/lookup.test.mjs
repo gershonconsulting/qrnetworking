@@ -193,3 +193,29 @@ test('Google settles the profile: Apollo gives the email of that profile only', 
   x = await run(null, person('olivierattia', { email_status: 'guessed' }));
   assert.equal(x.r.email, ''); assert.equal(x.r.title, 'Founder');
 });
+
+test('usual address formats, each confirmed; first initial + last name stays a suggestion', async () => {
+  const p = { first: 'David', last: 'Ghesquiere', company: 'Omeros' }, env = { SERPER_API_KEY: 's', MILLIONVERIFIER_API_KEY: 'm' };
+  const go = async (site, boxes, x = {}) => { const n = net({ boxes, ...x }), asked = []; return { asked, r: await lookupPerson({ ...env, ...(x.apollo ? { APOLLO_API_KEY: 'a' } : {}) }, x.p || p, { wait, fetchFn: async (u, o) => {
+    if (u.includes('millionverifier')) asked.push(new URL(u).searchParams.get('email'));
+    if (u.includes('google.serper.dev/search') && !JSON.parse(o.body).q.startsWith('site:')) return Response.json({ organic: site });
+    return n.f(u, o); } }) }; };
+  const omeros = [{ link: 'https://www.omeros.com/', title: 'Omeros Corporation' }];
+  let x = await go(omeros, { 'dghesquiere@omeros.com': 'ok' });
+  assert.equal(x.r.email, 'dghesquiere@omeros.com'); assert.equal(x.r.email_ok, false); assert.equal(x.r.email_valid, true);
+  assert.ok(!x.asked.includes('david@omeros.com'));
+  x = await go(omeros, { 'david.ghesquiere@omeros.com': 'catch_all' });
+  assert.equal(x.r.email, ''); assert.equal(x.asked.length, 1);
+  // the address of the site differs from the name: only its home page title counts, and never a directory
+  const m = { first: 'Michelle', last: 'Surprise', company: 'All3media Ameri' }, box = { 'michelle.surprise@all3a.com': 'ok' };
+  x = await go([{ link: 'https://www.linkedin.com/', title: 'All3Media America' }, { link: 'https://all3a.com/', title: 'All3Media America | Home' }], box, { p: m });
+  assert.equal(x.r.email, 'michelle.surprise@all3a.com'); assert.equal(x.r.email_ok, true);
+  x = await go([{ link: 'https://all3a.com/news/x', title: 'All3Media America' }], box, { p: m });
+  assert.equal(x.r.email, '');
+  // Apollo's address no longer exists: dropped, another format is found
+  const a = { first_name: 'David', last_name: 'Ghesquiere', match_confidence: 'high', linkedin_url: 'http://www.linkedin.com/in/dg', email: 'dg@omeros.com', email_status: 'verified', title: '', organization: { name: 'Omeros', primary_domain: 'omeros.com' } };
+  x = await go(omeros, { 'david.ghesquiere@omeros.com': 'ok' }, { apollo: a });
+  assert.equal(x.r.email, 'david.ghesquiere@omeros.com'); assert.equal(x.r.email_ok, true);
+  x = await go(omeros, { 'dg@omeros.com': 'unknown' }, { apollo: a });
+  assert.equal(x.r.email, 'dg@omeros.com'); assert.equal(x.r.email_ok, true);
+});
