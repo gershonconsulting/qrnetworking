@@ -32,10 +32,14 @@ export function introMissing(user, k) {
   return '';
 }
 
+// The one event that is live now: scans are saved under it and nobody is asked for the event (Olivier 2026-12-30).
+// After INTRO_DEFAULT_UNTIL, or with INTRO_DEFAULT_EVENT = "", the event field comes back.
+export const liveEvent = (env, at = new Date().toISOString()) => env.INTRO_DEFAULT_EVENT && at < (env.INTRO_DEFAULT_UNTIL || '') ? env.INTRO_DEFAULT_EVENT : '';
+
 export function eventOf(env, k) {
   if (k.event_name) return oneLine(k.event_name, 80);
   // People who scan at CES without typing the event name.
-  return env.INTRO_DEFAULT_EVENT && (k.created_at || '') < (env.INTRO_DEFAULT_UNTIL || '') ? env.INTRO_DEFAULT_EVENT : '';
+  return liveEvent(env, k.created_at || '');
 }
 
 const who = p => oneLine(p.name, 80) + (p.company ? ` (${oneLine(p.company, 80)})` : '');

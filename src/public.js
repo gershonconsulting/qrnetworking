@@ -49,10 +49,10 @@ ${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every 
 }
 
 // Public scanner: no account needed. The contacts themselves are shown only after registering with LinkedIn.
-export function scanPublicPage(event = '', prize = '') {
+export function scanPublicPage(event = '', prize = '', live = '') {
   return publicPage({
     title: 'Scan a badge · QRNetworking', head: SCANNER_JS,
-    body: `<div class="wrap" style="max-width:600px;margin-top:16px"><div class="head"><h1>Scan a badge</h1><p class="sub">Scan as many badges as you like. Then register with LinkedIn to see who you scanned and your rank.</p></div>${prize}${scannerBox({ guest: true, event })}</div>`,
+    body: `<div class="wrap" style="max-width:600px;margin-top:16px"><div class="head"><h1>Scan a badge</h1><p class="sub">Scan as many badges as you like. Then register with LinkedIn to see who you scanned and your rank.</p></div>${prize}${scannerBox({ guest: true, event, live })}</div>`,
   });
 }
 

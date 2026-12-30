@@ -35,7 +35,8 @@ NOTIFY_EMAIL = "report@gershonconsulting.com, oattia@gmail.com"
 # They also need the secrets RESEND_API_KEY and OPENAI_API_KEY. INTRO_SHARED = "0" hides the addresses (two copies).
 INTRO_EMAILS = "auto"
 INTRO_FROM = "QRNetworking <introductions@qrnetworking.com>"
-# Used when the scanner did not type the event name, for scans before the date below
+# The live event: every scan before the date below is saved under it and the app does not ask for the event.
+# Empty it (or let the date pass) and the event field comes back.
 INTRO_DEFAULT_EVENT = "CES 2027"
 INTRO_DEFAULT_UNTIL = "2027-01-12"
 

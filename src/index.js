@@ -5,7 +5,7 @@ import { sessionUser, loginPage, ownerLogin, signOut, startLinkedIn, linkedInCal
 import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
 import { stripeWebhook } from './billing.js';
-import { runIntros, stopPage, openInvite } from './intro.js';
+import { liveEvent, runIntros, stopPage, openInvite } from './intro.js';
 import { award, scoreOf, contestOn, prizeBanner, prizePage } from './rank.js';
 import { runLookups } from './lookup.js';
 import { VERSION } from './ui.js';
@@ -41,7 +41,7 @@ export async function handle(req, env, ctx) {
   if (p === '/stripe/webhook' && req.method === 'POST') return stripeWebhook(req, env);
 
   // The scanner is open to everyone; visitors register with LinkedIn to see what they scanned (Olivier 2026-12-30).
-  if (p === '/scan') return user ? redirect('/app/scan') : html(scanPublicPage((url.searchParams.get('event') || '').slice(0, 120), prizeBanner(env)));
+  if (p === '/scan') return user ? redirect('/app/scan') : html(scanPublicPage((url.searchParams.get('event') || '').slice(0, 120), prizeBanner(env), liveEvent(env)));
 
   if (p === '/login') return user ? redirect('/app') : loginPage(env, url);
   if (p === '/login/owner') return ownerLogin(req, env, url);
@@ -66,7 +66,7 @@ export async function handle(req, env, ctx) {
       if (req.method !== 'POST') return redirect('/c/' + token);
       if (!user) return redirect('/login?next=' + encodeURIComponent('/c/' + token));
       if (token === 'demo') return redirect('/c/demo');
-      const id = await saveCardAsContact(env, user, c);
+      const id = await saveCardAsContact(env, user, c, liveEvent(env));
       if (id) await award(env, user, [{ ...scoreOf(user, null, c), contact_id: id === 'LIMIT' ? '' : id }].filter(s => s.person));
       if (id === 'LIMIT') return redirect('/app/plan?e=' + encodeURIComponent('You used your included contacts. Get a pack or a Show Pass to keep saving. Badges from QRNetworking events stay free.'));
       return redirect(id ? `/app/contacts/${id}?m=${encodeURIComponent('Saved ' + (c.name || 'contact') + '.')}` : '/app/profile');

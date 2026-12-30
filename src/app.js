@@ -6,7 +6,7 @@ import { newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
 import { sendEmail } from './mail.js';
 import { lookupOnScan, isTestBadge, lookupBox, lookupAction } from './lookup.js';
-import { introOnScan, introBox, introAction, introNotice, introStats } from './intro.js';
+import { liveEvent, introOnScan, introBox, introAction, introNotice, introStats } from './intro.js';
 import { paymentsLive, canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
 import { award, scoreOf, myRank, rankLine, rankBox, prizeBanner, standings, POINTS } from './rank.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
@@ -84,7 +84,7 @@ export const guestScans = (next = '/app/claim') => `<div id="reg" style="display
 <div class="small muted" style="text-align:center;margin-top:8px">Names and companies appear as soon as you register. Until then, your scans stay on this phone.</div>
 <ul id="times" class="times"></ul></div>`;
 // Shared by /app/scan and the public /scan (guest: scans are kept on the phone until the visitor registers).
-export function scannerBox({ guest = false, event = '', choices = [] } = {}) {
+export function scannerBox({ guest = false, event = '', choices = [], live = '' } = {}) {
   return `<div class="card stack" id="scanner" data-mode="${guest ? 'guest' : 'user'}" style="max-width:560px">
 <div id="camwrap" style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:1/1;display:none"><video id="cam" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
 <div style="position:absolute;inset:18%;border:3px solid #FE1B04;border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div></div>
@@ -93,19 +93,20 @@ export function scannerBox({ guest = false, event = '', choices = [] } = {}) {
 <button class="btn block" id="start" type="button">Start camera</button>
 ${guest ? guestScans() : ''}
 <form method="post" action="/app/scan" id="f"><input type="hidden" name="raw" id="raw">
-<div class="field"><label class="l" for="ev">Event you are at</label><input class="inp" id="ev" name="event" list="evlist" value="${esc(event)}" placeholder="Type the event name, e.g. CES 2027" maxlength="120"><datalist id="evlist">${choices.map(c => `<option value="${esc(c)}">`).join('')}</datalist><div class="small muted" style="margin-top:4px">Saved with each contact and used in your follow-up email.</div></div>
+${live ? `<input type="hidden" name="event" id="ev" value="${esc(live)}">` : `<div class="field"><label class="l" for="ev">Event you are at</label><input class="inp" id="ev" name="event" list="evlist" value="${esc(event)}" placeholder="Type the event name, e.g. CES 2027" maxlength="120"><datalist id="evlist">${choices.map(c => `<option value="${esc(c)}">`).join('')}</datalist><div class="small muted" style="margin-top:4px">Saved with each contact and used in your follow-up email.</div></div>`}
 <details><summary class="small muted" style="cursor:pointer">No camera? Paste the QR text or a LinkedIn URL</summary>
 <div style="margin-top:10px"><textarea class="inp" name="manual" id="manual" placeholder="https://www.qrnetworking.com/c/… or BEGIN:VCARD…"></textarea><button class="btn ghost sm" style="margin-top:8px" type="submit">Save</button></div></details></form>
 </div>`;
 }
 const WAITING = '<div id="waiting" class="notice" style="display:none;margin-bottom:16px"><b id="waitn"></b> scanned before you signed in, still on this phone. <a href="/app/claim">Add to my contacts</a></div>';
 
-async function scanPage(env, user, url, choices = [], current = '') {
+async function scanPage(env, user, url, current = '') {
+  const live = liveEvent(env), choices = live ? [] : await eventChoices(env, user);
   return appPage({
     title: 'Scan', user, active: 'scan', head: SCANNER_JS,
     body: `${flash(url)}${WAITING}<div class="head"><h1>Scan a badge</h1><p class="sub">Point your camera at the QR code. The contact is saved as soon as it is read.</p></div>
 <div style="max-width:560px">${await rankBox(env, user)}${prizeBanner(env)}</div>
-${scannerBox({ event: current, choices })}`,
+${scannerBox({ event: current, choices, live })}`,
   });
 }
 
@@ -126,7 +127,7 @@ async function claimScans(req, env, user, origin) {
   for (const s of scans) {
     const raw = clip(s?.raw, 4000);
     if (raw) {
-      const r = await saveScan(env, user, raw, clip(s.event, 120), origin);
+      const r = await saveScan(env, user, raw, liveEvent(env) || clip(s.event, 120), origin);
       if (r.score && !s.typed) scores.push(r.score);
       if (r.limit) { limit = true; break; }
     }
@@ -171,8 +172,8 @@ async function handleScan(req, env, user, origin) {
   const f = await form(req);
   const raw = clip(f.raw || f.manual, 4000);
   if (!raw) return go('/app/scan', '', 'Nothing was read. Try again.');
-  const evName = clip(f.event, 120);
-  const ck = { 'set-cookie': setCookie('qn_ev', encodeURIComponent(evName), { maxAge: evName ? 60 * 60 * 24 * 30 : 0, secure: new URL(req.url).protocol === 'https:' }) };
+  const live = liveEvent(env), evName = live || clip(f.event, 120);
+  const ck = live ? {} : { 'set-cookie': setCookie('qn_ev', encodeURIComponent(evName), { maxAge: evName ? 60 * 60 * 24 * 30 : 0, secure: new URL(req.url).protocol === 'https:' }) };
   const r = await saveScan(env, user, raw, evName, origin);
   const scored = f.raw ? await award(env, user, [r.score]) : 0; // pasted text gives no points
   if (r.limit) return redirect('/app/plan?e=' + encodeURIComponent('You used your included contacts. Get a pack or a Show Pass to keep scanning. Badges from QRNetworking events stay free.'), ck);
@@ -215,7 +216,7 @@ ${k.email ? `<a class="btn ghost" href="mailto:${esc(k.email)}?subject=${encodeU
 <a class="btn ghost" href="/app/contacts/${esc(k.id)}.vcf">Save to phone</a></div>
 ${lookupBox(env, k)}${introBox(env, user, k)}
 <form class="card" method="post" action="/app/contacts/${esc(k.id)}" style="max-width:760px">
-<div class="grid2">${f('name', 'Name', k.name)}${f('company', 'Company', k.company)}${f('title', 'Title', k.title)}${f('email', 'Email', k.email, 'email')}${f('phone', 'Phone', k.phone, 'tel')}${f('linkedin_url', 'LinkedIn profile URL', k.linkedin_url, 'url')}${f('website', 'Website', k.website, 'url')}${f('event_name', 'Event where you met', k.event_name)}</div>
+<div class="grid2">${f('name', 'Name', k.name)}${f('company', 'Company', k.company)}${f('title', 'Title', k.title)}${f('email', 'Email', k.email, 'email')}${f('phone', 'Phone', k.phone, 'tel')}${f('linkedin_url', 'LinkedIn profile URL', k.linkedin_url, 'url')}${f('website', 'Website', k.website, 'url')}${liveEvent(env) && [liveEvent(env), ''].includes(k.event_name || '') ? `<input type="hidden" name="event_name" value="${esc(k.event_name)}">` : f('event_name', 'Event where you met', k.event_name)}</div>
 <div class="field"><label class="l" for="notes">Notes</label><textarea class="inp" id="notes" name="notes" placeholder="What did you talk about? Next step?">${esc(k.notes)}</textarea></div>
 ${k.raw && !k.source_token ? `<details class="small muted" style="margin-bottom:14px"><summary>Scanned QR text</summary><pre style="white-space:pre-wrap;word-break:break-all">${esc(k.raw)}</pre></details>` : ''}
 <div class="spread"><button class="btn" type="submit">Save changes</button><button class="btn danger sm" type="submit" name="delete" value="1" onclick="return confirm('Delete this contact?')">Delete</button></div>
@@ -582,7 +583,7 @@ export async function appRoutes(req, env, url, user, origin) {
   if (p === '/app/plan') return html(planPage(env, user, url));
   if (p === '/app/plan/buy' && m === 'POST') return buy(req, env, user, origin);
   if (p === '/app/manage') return html(await managerDashboard(env, user, url));
-  if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(await scanPage(env, user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
+  if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(await scanPage(env, user, url, decodeURIComponent(cookies(req).qn_ev || '')));
   if (p === '/app/claim') return m === 'POST' ? claimScans(req, env, user, origin) : html(claimPage(user));
   if (p === '/app/contacts') return html(await contactsPage(env, user, url));
   if (p === '/app/contacts.csv') return exportContacts(env, user, 'csv');

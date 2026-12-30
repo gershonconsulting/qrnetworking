@@ -43,7 +43,7 @@ r = await anon('/c/nonexistent1'); ok(r.status === 404, 'unknown card 404');
 r = await anon('/'); ok(/class="gscan" href="\/scan"/.test(r.text) && r.text.includes('Scan<br>Badge'), 'homepage has the big Scan Badge button');
 r = await anon('/login'); ok(r.status === 200 && r.text.includes('Continue with LinkedIn') && !r.text.includes('type="password"') && !r.text.includes('name="email"'), 'LinkedIn is the only way to register or sign in');
 for (const p of ['/', '/scan', '/login', '/pricing', '/privacy', '/terms', '/c/demo', '/introductions/stop']) { r = await anon(p); ok(/<b>QRNetworking\.com is not associated with CES®\.<\/b>[^<]*not affiliated with[^<]*Consumer Technology Association[^<]*<\/p>\s*<\/footer>\s*<\/body>/.test(r.text), 'independence notice ends ' + p); }
-r = await anon('/scan?event=CES%202027'); ok(r.status === 200 && r.text.includes('data-mode="guest"') && r.text.includes('value="CES 2027"') && r.text.includes('next=%2Fapp%2Fclaim'), 'scanner is open without an account');
+r = await anon('/scan?event=CES%202027'); ok(r.status === 200 && r.text.includes('data-mode="guest"') && r.text.includes('type="hidden" name="event" id="ev" value="CES 2027"') && !r.text.includes('Event you are at') && r.text.includes('next=%2Fapp%2Fclaim'), 'scanner is open without an account');
 r = await anon('/scanner.js'); ok(r.status === 200 && r.type.includes('javascript'), 'scanner script served'); r = await anon('/jsqr-1.4.0.js'); ok(r.status === 200, 'QR reader served from our own domain');
 r = await anon('/app/claim', { method: 'POST', headers: { 'content-type': 'application/json' } }); ok(r.status === 303 && r.loc.startsWith('/login'), 'saving scans needs registration');
 r = await anon('/login/owner', { method: 'POST', form: { password: 'wrong' } }); ok(r.status === 401, 'wrong owner password refused');
@@ -129,10 +129,11 @@ r = await member('/app/scan', { method: 'POST', form: { raw: `https://www.qrnetw
 ok(r.loc.includes(c1), 'scanning the same badge again does not duplicate');
 r = await member('/app/scan', { method: 'POST', form: { event: 'Harbor Gala 2027', raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Val Card\nORG:Vandelay\nEMAIL:val@vandelay.test\nEND:VCARD' } });
 const c2 = (r.loc.match(/\/app\/contacts\/(k[a-z0-9]+)/) || [])[1]; ok(c2, 'scan vCard saves contact');
+r = await member(`/app/contacts/${c2}`); ok(r.text.includes('type="hidden" name="event_name" value="CES 2027"') && !r.text.includes('Event where you met'), 'scan is saved under the live event, no event field');
 r = await member('/app/scan', { method: 'POST', form: { manual: 'XYZ-BADGE-000123' } }); ok(/\/app\/contacts\/k/.test(r.loc), 'unknown QR text saved for editing');
 r = await member(`/app/contacts/${c2}`, { method: 'POST', form: { name: 'Val Card', company: 'Vandelay', notes: 'Met at booth 12', event_name: 'Harbor Gala 2027', email: 'val@vandelay.test' } }); ok(r.loc.includes('Saved'), 'contact edited');
 r = await member(`/app/contacts/${c2}`); ok(r.text.includes('Met%20at%20Harbor%20Gala%202027') && r.text.includes('value="Harbor Gala 2027"'), 'free-text event on contact and in follow-up');
-r = await member('/app/scan'); ok(r.text.includes('value="Harbor Gala 2027"') && r.text.includes('<option value="Mia Meetup">'), 'scanner remembers event and offers own events');
+r = await member('/app/scan'); ok(r.text.includes('type="hidden" name="event" id="ev" value="CES 2027"') && !r.text.includes('Event you are at'), 'scanner does not ask for the event');
 r = await member('/app/contacts?q=booth'); ok(r.text.includes('Val Card') && !r.text.includes('Ana Silva') && !r.text.includes('Sam Speaker'), 'search by notes');
 r = await member('/app/contacts.csv'); ok(r.text.includes('Met at booth 12') && r.text.split('\r\n').length >= 4, 'contacts CSV');
 r = await member('/app/contacts.vcf'); ok((r.text.match(/BEGIN:VCARD/g) || []).length === 3, 'contacts vCards');

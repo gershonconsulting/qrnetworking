@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseScan, parseCsv, attendeeFromRow, vcard, csv, qrSvg } from '../src/cards.js';
+import { scannerBox } from '../src/app.js';
+import { liveEvent } from '../src/intro.js';
 import { normLinkedIn, slugify, hashPassword, checkPassword } from '../src/lib.js';
 
 test('own badge link -> token', () => {
@@ -83,4 +85,12 @@ test('own show badge', () => {
   assert.ok(!isOwnBadge(me, { name: 'Zoe Martin', company: 'Other Corp' }));
   assert.ok(!isOwnBadge(me, { name: 'Christelle Girard', company: 'Gershon Consulting' }));
   assert.ok(!isOwnBadge({ name: '', company: '' }, { name: '', company: '' }));
+});
+test('one live event: no event field; it comes back after the date', () => {
+  const env = { INTRO_DEFAULT_EVENT: 'CES 2027', INTRO_DEFAULT_UNTIL: '2027-01-12' };
+  assert.equal(liveEvent(env, '2027-01-07T10:00:00Z'), 'CES 2027');
+  assert.equal(liveEvent(env, '2027-01-12T10:00:00Z'), ''); assert.equal(liveEvent({}), '');
+  const on = scannerBox({ event: 'Old Gala', live: 'CES 2027' }), off = scannerBox({ event: 'Old Gala', choices: ['Mia Meetup'] });
+  assert.ok(on.includes('type="hidden" name="event" id="ev" value="CES 2027"') && !on.includes('Event you are at') && !on.includes('Old Gala'));
+  assert.ok(off.includes('Event you are at') && off.includes('value="Old Gala"') && off.includes('<option value="Mia Meetup">'));
 });
