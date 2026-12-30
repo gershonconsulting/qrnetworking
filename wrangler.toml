@@ -39,10 +39,19 @@ INTRO_FROM = "QRNetworking <introductions@qrnetworking.com>"
 INTRO_DEFAULT_EVENT = "CES 2027"
 INTRO_DEFAULT_UNTIL = "2027-01-12"
 
+# Email + LinkedIn search after a scan (src/lookup.js). Runs only with its secrets below; LOOKUP = "off" stops it.
+# New people searched per day: per scanner and in total (protects the credits)
+LOOKUP = "on"
+LOOKUP_USER_DAY = "150"
+LOOKUP_DAY = "600"
+
 # Secrets (Cloudflare dashboard -> Worker -> Settings -> Variables, never in this file):
 #   APP_PASSWORD            built-in owner sign-in at /login/owner + session signing fallback
 #   SESSION_SECRET          optional, signs session cookies (defaults to APP_PASSWORD)
 #   LINKEDIN_CLIENT_SECRET  LinkedIn developer app "QRNetworking.com"
 #   RESEND_API_KEY          optional, new-user alerts, invitations, introduction emails
 #   OPENAI_API_KEY          introduction emails: the "what you have in common" part
-
+#   SERPER_API_KEY          search: LinkedIn profile (serper.dev)
+#   SNOVIO_CLIENT_ID + SNOVIO_CLIENT_SECRET   search: company domain and work email
+#   MILLIONVERIFIER_API_KEY search: confirms that the mailbox exists
+#   APOLLO_API_KEY          search, optional: email + LinkedIn + title in one call

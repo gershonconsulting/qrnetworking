@@ -1,7 +1,7 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.14.0
-Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0009 and 0011 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.15.0
+Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0011 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
@@ -27,8 +27,11 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.12.0 Stripe test keys no longer block anyone: limits and Checkout start only with live-mode keys, or with var PAYMENTS_TEST=1 to try test cards
 - ✅ v1.13.0 Introduction emails (Olivier 2026-12-30, src/intro.js): after a scan, ONE shared email To A (scanner) and B (scanned) from introductions@qrnetworking.com (verified in Resend), subject "Connection At <event> - A (Company) - B (Company)", LinkedIn links, "in common" part by OpenAI (gpt-6-luna, var OPENAI_MODEL) from titles + companies only. Cron every minute, 2 min after the last edit; once per pair of people; 200 per scanner per day; opt-out /introductions/stop. Waits until A has company + LinkedIn URL (My card) and B has an email. Contacts saved before the feature are never sent unless A presses the button. Switch: var INTRO_EMAILS off/auto/confirm (Olivier chose auto, shared email); INTRO_DEFAULT_EVENT = CES 2027 for scans without event before 2027-01-12
 - ✅ Secret OPENAI_API_KEY saved by Olivier (2026-12-30), so introductions are on. ❌ First real email (OpenAI + Resend keys end to end) not confirmed yet
-- ❌ CES/NRF badge QR codes hold only name + company: the scanner has to type B's email. No email finder (never guess addresses)
+- ❌ CES/NRF badge QR codes hold only name + company: email and LinkedIn come from the search (v1.15.0) or the scanner types them
 - ✅ v1.14.0 Viral invitation (Olivier 2026-12-30: the introduction email must bring scanned people to the app; approved sample): one button for B → /hi/<ref> → /scan; on LinkedIn registration the scanner is saved as B's first contact; counts (sent, invited, opened, accounts) on admin Users; no invitation when B already has an account; postal address in the footer (CAN-SPAM)
+- ✅ v1.15.0 Email + LinkedIn search after a scan (Olivier 2026-12-30, src/lookup.js, rules taken from EnricherPro v5.3): starts with the scan, the cron does the rest. Services run in this order, each only when its secret is set: Apollo (optional), Serper (LinkedIn from Google results), Snov.io (company → domain → email), MillionVerifier (mailbox exists). A sure match (right company, full name in the address, mailbox confirmed) fills the contact, and the introduction then goes out; anything less is shown as "Is this …?" to confirm. Addresses are never invented; catch-all proves nothing. 30-day cache, limits LOOKUP_USER_DAY 150 / LOOKUP_DAY 600, switch LOOKUP. Contacts saved before it are only searched by button, and that never sends the introduction by itself
+- ✅ Test badges (l4e.us/AKL/TEST01 Christelle, TEST02 Olivier; and the first pair): accepted even for your own name, never introduced automatically
+- ❌ Search is off until Olivier saves the keys: SNOVIO_CLIENT_ID, SNOVIO_CLIENT_SECRET, MILLIONVERIFIER_API_KEY, SERPER_API_KEY. Not yet run against the real services from the app
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
 - ✅ Tests: npm test 27/27, e2e 123/123 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 

@@ -6,6 +6,7 @@ import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
 import { stripeWebhook } from './billing.js';
 import { runIntros, stopPage, openInvite } from './intro.js';
+import { runLookups } from './lookup.js';
 import { VERSION } from './ui.js';
 
 const DEMO = { card_token: 'demo', name: 'Alex Morgan', title: 'VP Partnerships', company: 'Northwind', linkedin_url: '', event_name: 'Sample badge' };
@@ -73,6 +74,8 @@ export async function handle(req, env, ctx) {
   if (p === '/app' || p.startsWith('/app/')) {
     if (!user) return redirect('/login?next=' + encodeURIComponent(p + url.search));
     const r = await appRoutes(req, env, url, user, origin);
+    // Start the email + LinkedIn search right after the scan; the cron does what is left.
+    if (req.method === 'POST' && (p === '/app/scan' || p === '/app/claim' || p.endsWith('/lookup'))) ctx?.waitUntil?.(runLookups(env, { userId: user.id }).catch(e => console.error('lookup', e.message)));
     return r || notFound(user);
   }
   return notFound(user);
@@ -80,6 +83,7 @@ export async function handle(req, env, ctx) {
 
 export default {
   async scheduled(event, env, ctx) {
+    await runLookups(env).catch(e => console.error('lookup', e.message)); // finds email + LinkedIn, only with its keys set
     await runIntros(env); // introduction emails, every minute (does nothing while INTRO_EMAILS is off)
   },
   async fetch(req, env, ctx) {

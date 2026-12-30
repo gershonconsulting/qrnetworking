@@ -170,6 +170,13 @@ const l4e = who => guest('/app/scan', { method: 'POST', form: { raw: 'https://l4
 r = await l4e('GUEST/GIL/GUESTCO'); ok(r.loc.startsWith('/app/scan?e=') && r.loc.includes('your%20own%20badge'), 'own show badge refused', r.loc);
 r = await l4e('HOPPER/GRACE/NAVY'); const g1 = r.loc.split('?')[0]; r = await l4e('HOPPER/GRACE/NAVY'); ok(r.loc.startsWith(g1 + '?') && r.loc.includes('already'), 'same badge again opens the same contact', r.loc);
 
+console.log('email + LinkedIn search (needs dummy SERPER_API_KEY in .dev.vars; no real service is reached)');
+r = await guest(g1); ok(r.text.includes('Looking for the email address') || r.text.includes('Nothing reliable was found'), 'search starts with the scan');
+r = await guest(g1 + '/lookup'); ok(r.status === 200 && 'busy' in JSON.parse(r.text), 'page can ask if the search is done');
+r = await member(g1 + '/lookup'); ok(r.status === 404, 'other users cannot see it', r.status);
+r = await guest('/app/scan', { method: 'POST', form: { raw: 'https://l4e.us/AKL/TEST09/GUEST/GIL/GUESTCO' } }); ok(r.loc.startsWith('/app/contacts/'), 'test badge accepted, even with the own name', r.loc);
+r = await guest(r.loc); ok(!r.text.includes('goes to both of you'), 'test badge is never introduced automatically');
+
 console.log('card pages + LinkedIn');
 r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn') && r.text.includes('Register with LinkedIn to save'), 'public card page with LinkedIn connect');
 r = await anon(`/c/${tokens[1]}`); ok(r.text.includes('Find on LinkedIn') && r.text.includes('search/results/people'), 'card without LinkedIn offers LinkedIn search');

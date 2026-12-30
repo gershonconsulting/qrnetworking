@@ -5,6 +5,7 @@ import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearch
 import { newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
 import { sendEmail } from './mail.js';
+import { lookupOnScan, isTestBadge, lookupBox, lookupAction } from './lookup.js';
 import { introOnScan, introBox, introAction, introNotice, introStats } from './intro.js';
 import { paymentsLive, canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
@@ -143,13 +144,13 @@ async function saveScan(env, user, raw, evName, origin) {
     const id = await saveCardAsContact(env, user, card, evName);
     return id === 'LIMIT' ? { limit: true } : { id, m: `Saved ${card.name || 'contact'}.` };
   }
-  if (isOwnBadge(user, p)) return { error: 'That is your own badge. Scan the badge of the person you are meeting.' };
+  if (!isTestBadge(p.raw) && isOwnBadge(user, p)) return { error: 'That is your own badge. Scan the badge of the person you are meeting.' };
   const dup = p.raw && await env.DB.prepare('SELECT id, name FROM contacts WHERE user_id = ? AND raw = ?').bind(user.id, p.raw).first();
   if (dup) return { id: dup.id, m: `${dup.name || 'This badge'} is already in your contacts.` };
   if (!canSave(env, user)) return { limit: true };
   const id = 'k' + randomId(10), t = now();
-  await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at,intro)
-    VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, evName, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t, introOnScan(env)).run();
+  await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at,intro,lookup)
+    VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, evName, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t, isTestBadge(p.raw) ? null : introOnScan(env), lookupOnScan(env, p)).run();
   await countSave(env, user);
   return { id, m: p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.' };
 }
@@ -199,7 +200,7 @@ async function contactPage(env, user, url, id) {
 ${k.linkedin_url ? `<a class="btn li" href="${esc(k.linkedin_url)}" target="_blank" rel="noopener">${LI_ICON} Connect on LinkedIn</a>` : `<a class="btn li" href="${esc(linkedInSearchUrl(k))}" target="_blank" rel="noopener">${LI_ICON} Find on LinkedIn</a>`}
 ${k.email ? `<a class="btn ghost" href="mailto:${esc(k.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyTxt)}">Send follow-up email</a>` : ''}
 <a class="btn ghost" href="/app/contacts/${esc(k.id)}.vcf">Save to phone</a></div>
-${introBox(env, user, k)}
+${lookupBox(env, k)}${introBox(env, user, k)}
 <form class="card" method="post" action="/app/contacts/${esc(k.id)}" style="max-width:760px">
 <div class="grid2">${f('name', 'Name', k.name)}${f('company', 'Company', k.company)}${f('title', 'Title', k.title)}${f('email', 'Email', k.email, 'email')}${f('phone', 'Phone', k.phone, 'tel')}${f('linkedin_url', 'LinkedIn profile URL', k.linkedin_url, 'url')}${f('website', 'Website', k.website, 'url')}${f('event_name', 'Event where you met', k.event_name)}</div>
 <div class="field"><label class="l" for="notes">Notes</label><textarea class="inp" id="notes" name="notes" placeholder="What did you talk about? Next step?">${esc(k.notes)}</textarea></div>
@@ -578,6 +579,7 @@ export async function appRoutes(req, env, url, user, origin) {
     return k ? new Response(vcard(k), { headers: { 'content-type': 'text/vcard; charset=utf-8', 'content-disposition': `attachment; filename="${(k.name || 'contact').replace(/[^\w -]/g, '')}.vcf"` } }) : null;
   }
   if ((mm = p.match(/^\/app\/contacts\/(k[a-z0-9]+)$/))) return m === 'POST' ? updateContact(req, env, user, mm[1]) : ((r = await contactPage(env, user, url, mm[1])) ? html(r) : null);
+  if ((mm = p.match(/^\/app\/contacts\/(k[a-z0-9]+)\/lookup$/))) return lookupAction(req, env, user, mm[1]);
   if ((mm = p.match(/^\/app\/contacts\/(k[a-z0-9]+)\/intro$/)) && m === 'POST') return introAction(req, env, user, mm[1]);
   if (p === '/app/profile') return m === 'POST' ? updateProfile(req, env, user, url) : html(profilePage(env, user, url, origin));
   if ((mm = p.match(/^\/app\/badge\/([a-z0-9]+)$/))) return singleBadge(env, user, mm[1], origin);
