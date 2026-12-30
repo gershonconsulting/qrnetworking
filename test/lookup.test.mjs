@@ -175,3 +175,21 @@ test('Apollo is then asked for the email of exactly that profile', async () => {
   const e2 = makeEnv(keys); scan(e2, 'k1', OL); await runLookups(e2, { fetchFn: net({ google: two }).f, wait }); await act(e2, 'pick1');
   await runLookups(e2, { fetchFn: n.f, wait }); assert.equal(get(e2, 'k1').email, ''); // another profile's email is not used
 });
+
+test('Google settles the profile: Apollo gives the email of that profile only', async () => {
+  const p = { first: 'Olivier', last: 'Attia', company: 'Gershon Consult' }, env = { APOLLO_API_KEY: 'a', SERPER_API_KEY: 's' };
+  const person = (id, x = {}) => ({ first_name: 'Olivier', last_name: 'Attia', match_confidence: 'medium', linkedin_url: 'http://www.linkedin.com/in/' + id, email: id + '@x.com', email_status: 'verified', title: 'Founder', organization: { name: 'Other Co' }, ...x });
+  const run = async (byName, byUrl) => {
+    const asked = [], n = net({ google: [liOL] });
+    const f = (u, o) => { if (!u.includes('api.apollo.io')) return n.f(u, o); const url = new URL(u).searchParams.get('linkedin_url'); asked.push(url); return Promise.resolve(Response.json({ person: url ? byUrl : byName })); };
+    return { r: await lookupPerson(env, p, { fetchFn: f, wait }), asked };
+  };
+  let x = await run(person('olivierattia'), null); // same profile from both: no second question
+  assert.equal(x.r.email, 'olivierattia@x.com'); assert.equal(x.r.email_ok, true); assert.equal(x.asked.length, 1);
+  x = await run(person('someone-else'), person('olivierattia')); // another person of that name: asked again by profile
+  assert.equal(x.r.email, 'olivierattia@x.com'); assert.equal(x.r.linkedin_url, 'https://www.linkedin.com/in/olivierattia'); assert.equal(x.asked[1], 'https://www.linkedin.com/in/olivierattia');
+  x = await run(person('someone-else'), null); // never the other person's address
+  assert.equal(x.r.email, ''); assert.equal(x.r.li_ok, true);
+  x = await run(null, person('olivierattia', { email_status: 'guessed' }));
+  assert.equal(x.r.email, ''); assert.equal(x.r.title, 'Founder');
+});

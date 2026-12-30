@@ -76,7 +76,7 @@ async function apollo(env, call, p) {
   if (!d || ['none', 'low'].includes(d.match_confidence)) return null;
   if (p.url ? profileId(d.linkedin_url) !== profileId(p.url) : fold(d.first_name) !== fold(p.first) || fold(d.last_name) !== fold(p.last)) return null;
   const org = d.organization?.name || '', sure = !!p.url || (d.match_confidence === 'high' && sameCompany(p.company, org));
-  return { email: isEmail(d.email) && d.email_status === 'verified' ? d.email.toLowerCase() : '', linkedin_url: normLinkedIn(d.linkedin_url), title: d.title || '', company: org, domain: d.organization?.primary_domain || '', photo: d.photo_url || '', sure };
+  return { email: isEmail(d.email) && d.email_status === 'verified' ? d.email.toLowerCase() : '', linkedin_url: normLinkedIn(d.linkedin_url).replace(/^http:/i, 'https:'), title: d.title || '', company: org, domain: d.organization?.primary_domain || '', photo: d.photo_url || '', sure };
 }
 
 // Google results through Serper. Only the title and text of the result are read, never the LinkedIn page itself.
@@ -191,11 +191,11 @@ async function mailboxExists(env, call, email) { // 'ok' | 'catch_all' | 'invali
 export async function lookupPerson(env, p, { fetchFn = fetch, budget = { left: BUDGET }, wait = sleep } = {}) {
   const call = client(fetchFn, budget), out = { email: '', email_ok: false, linkedin_url: '', li_ok: false, title: '', company: '', domain: '', people: [], errors: [] };
   const note = e => { console.error('lookup', e.message); out.errors.push(e.message); };
-  let several = false, weak = '';
+  let several = false, weak = '', byName = null;
 
   if (env.APOLLO_API_KEY) {
     try {
-      const a = await apollo(env, call, p);
+      const a = byName = await apollo(env, call, p);
       if (a) {
         Object.assign(out, { linkedin_url: a.linkedin_url, li_ok: a.sure && !!a.linkedin_url, domain: a.sure ? a.domain : '' });
         if (a.sure) Object.assign(out, { title: a.title, company: a.company });
@@ -212,6 +212,18 @@ export async function lookupPerson(env, p, { fetchFn = fetch, budget = { left: B
     } catch (e) { note(e); }
   }
   if (out.li_ok) out.people = [];
+  // Google settled which profile it is: Apollo's address counts only when it belongs to exactly that profile.
+  if (out.li_ok && !out.email && env.APOLLO_API_KEY && !byName?.sure) {
+    try {
+      const a = byName && profileId(byName.linkedin_url) === profileId(out.linkedin_url) ? byName : await apollo(env, call, { ...p, url: out.linkedin_url });
+      if (a) {
+        out.title = a.title;
+        if (sameCompany(p.company, a.company)) Object.assign(out, { company: a.company, domain: a.domain });
+        if (a.email) Object.assign(out, { email: a.email, email_ok: true, email_valid: true });
+      }
+      weak = ''; // an address of another profile is not this person's
+    } catch (e) { note(e); }
+  }
   if (!out.email) {
     const c = out.domain ? { domain: out.domain, sure: true } : await companyDomain(env, call, p, wait, note);
     if (c) {
