@@ -30,6 +30,10 @@ test('trade-show badge link (l4e.us, CES)', () => {
   const p = parseScan('https://l4e.us/AKL/19645/ATTIA/OLIVIER/GERSHON-CONSULT');
   assert.equal(p.name, 'Olivier Attia'); assert.equal(p.company, 'Gershon Consult'); assert.equal(p.token, '');
 });
+test('CES 2027 code: same format, all upper case, company cut short', () => {
+  const p = parseScan('HTTPS://L4E.US/B5G/100001/LOVELACE/ADA/ANALYTICAL-ENG');
+  assert.equal(p.name, 'Ada Lovelace'); assert.equal(p.company, 'Analytical Eng'); assert.equal(p.website, '');
+});
 test('csv import', () => {
   const rows = parseCsv('First name,Last name,Company,Email,LinkedIn\n"Ana","Silva","Foo, Ltd",ana@foo.com,linkedin.com/in/ana\n\n').map(attendeeFromRow);
   assert.equal(rows.length, 1); assert.equal(rows[0].name, 'Ana Silva'); assert.equal(rows[0].company, 'Foo, Ltd');
