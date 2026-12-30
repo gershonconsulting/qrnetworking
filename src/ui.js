@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.15.0';
+export const VERSION = '1.15.1';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -83,6 +83,8 @@ td{font-size:14px;padding:11px 12px;border-bottom:1px solid var(--line2);vertica
 .pfoot{border-top:1px solid var(--line);margin-top:64px;padding:28px;color:var(--muted);font-size:13px}
 .pfoot .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:0}
 .pfoot a{color:var(--muted)}
+.indep{max-width:860px;margin:28px auto 0;font-size:13px;line-height:1.6;color:#5B6472;text-align:center}.indep b{display:block;font-size:15px;color:#141821;margin-bottom:4px}
+.main .indep{margin-top:56px;padding-top:18px;border-top:1px solid var(--line)}
 @media (max-width:640px){.top{padding:14px 16px}.wrap{padding:0 16px}}
 @media print{.noprint{display:none!important}body{background:#fff}}
 `;
@@ -97,6 +99,11 @@ export function brand(href = '/') {
   return `<a class="brand" href="${href}">${LOGO.replace('width="28" height="28"', 'width="38" height="38"')}<span>QRNetworking <b>by Gershon.AI</b></span></a>`;
 }
 
+// Independence notice, last thing on every page (Olivier 2026-12-30). Wording follows CTA's trademark guidelines
+// (ces.tech/about-ces/trademark-usage-guidelines); not reviewed by a lawyer.
+export const NOTICE = '<b>QRNetworking.com is not associated with CES®.</b> It is an independent app by Gershon Consulting, and it is not affiliated with, authorized by, endorsed by or sponsored by CES or its producer, the Consumer Technology Association (CTA)®. CES® is a registered trademark of the Consumer Technology Association. Other event names and trademarks belong to their owners and are used only to identify those events. QR Code is a registered trademark of DENSO WAVE INCORPORATED.';
+export const noticeHtml = `<p class="indep noprint">${NOTICE}</p>`;
+
 export function publicPage({ title, body, head = '', user }) {
   const right = user
     ? `<a class="btn sm" href="/app">Open the app</a>`
@@ -104,7 +111,7 @@ export function publicPage({ title, body, head = '', user }) {
   return page({
     title, head,
     body: `<header class="top noprint">${brand('/')}${right}</header>${body}
-<footer class="pfoot noprint"><div class="wrap"><span>© ${new Date().getUTCFullYear()} QRNetworking.com by <a href="https://gershon.ai">Gershon.AI</a></span><span class="row"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:privacy@qrnetworking.com">Contact</a></span></div></footer>`,
+<footer class="pfoot noprint"><div class="wrap"><span>© ${new Date().getUTCFullYear()} QRNetworking.com by <a href="https://gershon.ai">Gershon.AI</a></span><span class="row"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:privacy@qrnetworking.com">Contact</a></span></div>${noticeHtml}</footer>`,
   });
 }
 
@@ -131,7 +138,7 @@ export function appPage({ title, user, active = '', body, head = '' }) {
     body: `<div class="shell"><aside class="side noprint">${brand('/app')}
 <div class="navhead">As a user</div>${n('/app', 'home', 'Dashboard')}${n('/app/scan', 'scan', 'Scan a badge')}${n('/app/contacts', 'people', 'My contacts')}${n('/app/profile', 'card', 'My card')}${n('/app/plan', 'plan', 'My plan')}${mgr}
 <div class="foot"><div>${esc(user.name || user.email || 'Signed in')}</div><div style="margin-top:6px"><a href="/logout">Sign out</a> · v${VERSION}</div></div></aside>
-<main class="main">${body}</main></div>`,
+<main class="main">${body}${noticeHtml}</main></div>`,
   });
 }
 

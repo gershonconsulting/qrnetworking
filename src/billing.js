@@ -9,7 +9,7 @@ export const FREE_SCANS = 20;
 export const PACKS = [
   { key: 'pack50', lookup: 'qrn_pack_50', name: '50 contacts', price: 25, contacts: 50, blurb: 'One show or a few meetups. Never expires.' },
   { key: 'pack200', lookup: 'qrn_pack_200', name: '200 contacts', price: 69, contacts: 200, blurb: 'A busy trade-show season. Never expires.', popular: true },
-  { key: 'pass7', lookup: 'qrn_show_pass', name: 'Show Pass', price: 79, days: 7, blurb: 'Unlimited contacts for 7 days. Made for CES, NRF and big shows.' },
+  { key: 'pass7', lookup: 'qrn_show_pass', name: 'Show Pass', price: 79, days: 7, blurb: 'Unlimited contacts for 7 days. Made for big trade shows.' },
 ];
 
 // Stripe test keys do not count as open: real cards fail there, so people past the free contacts would be stuck.

@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.15.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.15.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0011 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -33,9 +33,11 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Test badges (l4e.us/AKL/TEST01 Christelle, TEST02 Olivier; and the first pair): accepted even for your own name, never introduced automatically
 - ❌ Search is off until Olivier saves the keys: SNOVIO_CLIENT_ID, SNOVIO_CLIENT_SECRET, MILLIONVERIFIER_API_KEY, SERPER_API_KEY. Not yet run against the real services from the app
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
-- ✅ Tests: npm test 27/27, e2e 123/123 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 38/38, e2e 138/138 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 - ✅ v1.13.1 Scanner reads only the badge inside the red frame (before, a badge beside it, even off screen, could be read); your own show badge is refused; the same badge scanned again opens the existing contact
+
+- ✅ v1.15.1 Independence notice (not affiliated with CES / CTA) at the bottom of every page (NOTICE in src/ui.js); "Made for CES" removed from the Show Pass. Not lawyer-reviewed; CTA permission contact: brand@cta.tech
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
