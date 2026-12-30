@@ -12,7 +12,7 @@ test('new-user alert goes to active admins through Resend', async () => {
   assert.equal(ok, true);
   assert.equal(sent[0].url, 'https://api.resend.com/emails');
   assert.deepEqual(sent[0].body.to, ['a@x.test', 'b@x.test']);
-  assert.match(sent[0].body.subject, /New QRNetworking user: Nia <New>/);
+  assert.match(sent[0].body.subject, /^QRNetworking by Gershon\.AI - y\.test - New registration - Nia <New>$/);
   assert.match(sent[0].body.text, /Total users: 7/);
   assert.ok(sent[0].body.html.includes('Nia &lt;New&gt;'));
   assert.match(sent[0].body.from, /@gershon\.ai>$/);

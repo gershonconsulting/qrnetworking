@@ -20,6 +20,8 @@ migrations_dir = "migrations"
 PUBLIC_ORIGIN = "https://www.qrnetworking.com"
 LINKEDIN_CLIENT_ID = "786zlf9s8q5jt6"
 OPEN_SIGNUP = "1"
+# New-user alerts (Olivier 2026-12-30)
+NOTIFY_EMAIL = "report@gershonconsulting.com"
 
 # Secrets (Cloudflare dashboard -> Worker -> Settings -> Variables, never in this file):
 #   APP_PASSWORD            built-in owner sign-in (leave email empty) + session signing fallback
