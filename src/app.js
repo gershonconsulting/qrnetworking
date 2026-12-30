@@ -5,7 +5,7 @@ import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearch
 import { newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
 import { sendEmail } from './mail.js';
-import { introOnScan, introBox, introAction, introNotice } from './intro.js';
+import { introOnScan, introBox, introAction, introNotice, introStats } from './intro.js';
 import { paymentsLive, canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
@@ -471,6 +471,7 @@ async function adminPage(env, user, url) {
   return appPage({
     title: 'Users', user, active: 'admin',
     body: `${flash(url)}<div class="head"><h1>Users</h1><p class="sub">Create accounts for attendees, staff and other organizers.</p></div>
+${await introStats(env)}
 <div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Contacts</th><th>Last sign-in</th><th></th></tr></thead><tbody>${users.map(u => `<tr>
 <td><div class="row" style="flex-wrap:nowrap">${avatar(u.name, u.li_picture)}<div><b>${esc(u.name || '—')}</b><div class="small muted">${esc(u.email || (u.id === 'owner' ? 'built-in owner' : ''))}${u.li_sub ? ' · LinkedIn' : ''}</div></div></div></td>
 <td><span class="pill${u.role === 'admin' ? ' red' : u.role === 'staff' ? ' green' : ''}">${ROLE_LABEL[u.role] || 'Member'}</span></td>

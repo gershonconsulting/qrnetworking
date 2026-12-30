@@ -161,6 +161,8 @@ r = await guest(`/app/contacts/${cAda}`); ok(r.text.includes('in a few minutes')
 await guest(`/app/contacts/${cAda}/intro`, { method: 'POST', form: { do: 'skip' } });
 r = await guest(`/app/contacts/${cAda}`); ok(r.text.includes('No introduction email for this contact'), 'scanner can stop it');
 r = await member(`/app/contacts/${cAda}/intro`, { method: 'POST', form: { do: 'send' } }); r = await guest(`/app/contacts/${cAda}`); ok(r.text.includes('No introduction email for this contact'), 'other users cannot start it');
+r = await owner('/app/admin'); ok(r.text.includes('New users from introduction emails'), 'admin sees the introduction counts');
+r = await anon('/hi/' + '0'.repeat(20)); ok(r.status === 303 && r.loc === '/scan', 'invitation link opens the scanner');
 r = await anon('/introductions/stop'); ok(r.status === 200 && r.text.includes('Stop introductions'), 'opt-out page');
 r = await anon('/introductions/stop', { method: 'POST', form: { email: 'nomore@x.test' } }); ok(r.status === 200 && r.text.includes('Done'), 'opt-out saved');
 

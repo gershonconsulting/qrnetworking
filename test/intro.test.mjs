@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { runIntros, introSubject, introOnScan, introMode, stopPage, introBox } from '../src/intro.js';
+import { runIntros, introSubject, introOnScan, introMode, stopPage, introBox, openInvite, joinedFromIntro, introStats } from '../src/intro.js';
+import { newUser } from '../src/auth.js';
 
 function makeEnv(extra = {}) {
   const db = new DatabaseSync(':memory:');
@@ -105,4 +106,29 @@ test('AI text with links is dropped and names are escaped', async () => {
   const env = makeEnv(), n = net({ ai: ['Visit https://evil.test', 'Fine.'] });
   user(env, 'u1'); contact(env, 'k1', 'u1', { name: '<b>Bo</b>' }); await runIntros(env, n.f);
   assert.ok(!n.mails[0].html.includes('evil.test') && !n.mails[0].html.includes('<b>Bo</b>') && n.mails[0].html.includes('Fine.'));
+});
+
+test('invitation for the scanned person is counted, and the scanner becomes their first contact', async () => {
+  const env = makeEnv(), n = net(); user(env, 'u1'); contact(env, 'k1', 'u1', { event_name: 'CES 2027' }); await runIntros(env, n.f);
+  const m = n.mails[0], ref = m.text.match(/\/hi\/([0-9a-f]{20})/)[1];
+  assert.match(m.html, /Bo, who will you meet next\?/); assert.match(m.html, /Suite 158, New York/); assert.match(m.text, /invitation to use our app/);
+  const r = await openInvite(env, ref, new URL('https://www.qrnetworking.com/hi/' + ref));
+  assert.equal(r.headers.get('location'), '/scan'); const ck = r.headers.get('set-cookie').split(';')[0];
+  assert.equal((await openInvite(env, 'f'.repeat(20), new URL('https://x/hi/f'))).headers.get('set-cookie'), null);
+  const u = await newUser(env, { email: 'personal@home.test', name: 'Bo Chen' });
+  assert.equal(await joinedFromIntro(new Request('https://x/', { headers: { cookie: ck } }), env, u), true);
+  const k = env.db.prepare('SELECT * FROM contacts WHERE user_id = ?').get(u.id);
+  assert.equal(k.name, 'Ada Lovelace'); assert.equal(k.event_name, 'CES 2027'); assert.equal(k.intro, 'sent');
+  assert.equal((await runIntros(env, n.f)), 0); assert.equal(n.mails.length, 1);
+  const u2 = await newUser(env, { email: 'other@home.test', name: 'Zed' });
+  assert.equal(await joinedFromIntro(new Request('https://x/', { headers: { cookie: ck } }), env, u2), false); // counted once
+  assert.equal((await introStats(env)).match(/<b>1<\/b>/g).length, 4);
+});
+
+test('joining by email address without the link counts; near-matches and existing users do not', async () => {
+  const env = makeEnv(), n = net(), req = new Request('https://x/'); user(env, 'u1'); contact(env, 'k1', 'u1'); await runIntros(env, n.f);
+  assert.equal(await joinedFromIntro(req, env, await newUser(env, { email: 'o@b.test' })), false);
+  assert.equal(await joinedFromIntro(req, env, await newUser(env, { email: 'bo@b.test' })), true);
+  const e2 = makeEnv(), n2 = net(); user(e2, 'u1'); user(e2, 'u2', { email: 'bo@b.test' }); contact(e2, 'k1', 'u1'); await runIntros(e2, n2.f);
+  assert.ok(!n2.mails[0].text.includes('/hi/') && !n2.mails[0].text.includes('invitation'));
 });

@@ -5,7 +5,7 @@ import { sessionUser, loginPage, ownerLogin, signOut, startLinkedIn, linkedInCal
 import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
 import { stripeWebhook } from './billing.js';
-import { runIntros, stopPage } from './intro.js';
+import { runIntros, stopPage, openInvite } from './intro.js';
 import { VERSION } from './ui.js';
 
 const DEMO = { card_token: 'demo', name: 'Alex Morgan', title: 'VP Partnerships', company: 'Northwind', linkedin_url: '', event_name: 'Sample badge' };
@@ -48,6 +48,7 @@ export async function handle(req, env, ctx) {
 
   // Card pages opened by scanning a badge
   let m;
+  if ((m = p.match(/^\/hi\/([0-9a-f]{20})$/))) return openInvite(env, m[1], url);
   if ((m = p.match(/^\/c\/([a-z0-9]{4,40})(\.vcf|\/save)?$/))) {
     const token = m[1];
     const c = token === 'demo' ? DEMO : await findCard(env, token);

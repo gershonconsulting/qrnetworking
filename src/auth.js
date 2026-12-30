@@ -2,6 +2,7 @@
 import { esc, html, redirect, form, cookies, setCookie, hmac, safeEqual, randomId, now } from './lib.js';
 import { publicPage } from './ui.js';
 import { notifyNewUser } from './mail.js';
+import { joinedFromIntro } from './intro.js';
 
 const SESSION = 'qn_s';
 const DAYS = 30;
@@ -139,7 +140,7 @@ export async function linkedInCallback(req, env, url, fetchFn = fetch) {
     u = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
     if (u) await env.DB.prepare('UPDATE users SET li_sub = ?, li_picture = ? WHERE id = ?').bind(li.sub, li.picture || null, u.id).run();
   }
-  if (!u && env.OPEN_SIGNUP === '1') { u = await newUser(env, { email, name, li }); await notifyNewUser(env, u, origin(env, url)); }
+  if (!u && env.OPEN_SIGNUP === '1') { u = await newUser(env, { email, name, li }); const viaIntro = await joinedFromIntro(req, env, u); await notifyNewUser(env, u, origin(env, url), viaIntro ? 'Introduction email, then Sign in with LinkedIn' : undefined); }
   if (!u) return fail(`No QRNetworking account for ${email || 'this LinkedIn profile'} yet. Ask your event organizer to add you.`);
   if (!u.active) return fail('This account is deactivated.');
   if (li.picture && li.picture !== u.li_picture) await env.DB.prepare('UPDATE users SET li_picture = ? WHERE id = ?').bind(li.picture, u.id).run();

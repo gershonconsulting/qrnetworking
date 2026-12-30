@@ -2,10 +2,11 @@
 // A cron run every minute sends what is ready. Nothing goes out unless INTRO_EMAILS is on and both keys are set.
 //   INTRO_EMAILS = "off" | "auto" (every new scan) | "confirm" (only when A presses the button)
 //   INTRO_SHARED = "0" sends two separate copies, so neither sees the other's address
-import { esc, html, hmac, safeEqual, now, isEmail, form, redirect } from './lib.js';
+import { esc, html, hmac, safeEqual, now, isEmail, form, redirect, cookies, setCookie } from './lib.js';
 import { publicPage } from './ui.js';
 import { linkedInSearchUrl } from './cards.js';
 import { secretOf } from './auth.js';
+import { findCard, saveCardAsContact } from './app.js';
 
 const PER_RUN = 5;        // keeps one cron run under D1's query limit
 const PER_DAY = 200;      // per scanner, so nobody can use this to send bulk mail
@@ -65,22 +66,31 @@ export async function inCommon(env, a, b, event, fetchFn = fetch) {
 }
 
 // ---------------- the email ----------------
-export function introEmail({ a, b, event, common, stopUrl }) {
+// The introduction comes first; then one invitation for B to use the app (inviteUrl is empty when B already has an account).
+// It promotes the app, so US rules (CAN-SPAM) ask for a postal address, an opt-out and saying that it is an invitation.
+const POSTAL = 'Gershon Consulting LLC, 322 W 52nd Street, Suite 158, New York, NY 10019, USA';
+export function introEmail({ a, b, event, common, stopUrl, inviteUrl = '' }) {
   const first = p => oneLine(p.name, 80).split(' ')[0];
   const met = `You just met${event ? ' at ' + event : ''}. Let me introduce you to each other.`;
   const link = p => (p.linkedin_url ? { url: p.linkedin_url, label: 'LinkedIn profile' } : { url: linkedInSearchUrl(p), label: 'Find on LinkedIn' });
   const role = p => [p.title, p.company].map(x => oneLine(x)).filter(Boolean).join(', ');
-  const why = `You receive this email because ${oneLine(a.name, 80)} scanned ${oneLine(b.name, 80)}'s badge with QRNetworking.com.`;
+  const why = `You receive this email because ${oneLine(a.name, 80)} scanned ${oneLine(b.name, 80)}'s badge with QRNetworking.com.${inviteUrl ? ' It includes an invitation to use our app.' : ''}`;
+  const postal = POSTAL;
+  const pitch = `${first(b)}, who will you meet next?`;
+  const offer = `Scan their badge with your phone, like ${first(a)} did with yours. QRNetworking keeps the contact and can introduce you to each other by email.`;
+  const small = `Nothing to install, and your first 20 contacts are free. Register with LinkedIn and ${first(a)} will already be in your contacts.`;
   const text = [`Hi ${first(a)} and ${first(b)},`, met,
     ...[a, b].map(p => `${oneLine(p.name, 80)}\n${role(p) ? role(p) + '\n' : ''}${link(p).label}: ${link(p).url}`),
     ...(common.length ? ['What you have in common (written by AI from your job titles and companies):\n' + common.map(c => '- ' + c).join('\n')] : []),
-    'Enjoy the conversation,\nQRNetworking.com by Gershon.AI', `${why}\nNo more introductions: ${stopUrl}`].join('\n\n') + '\n';
+    ...(inviteUrl ? [`${pitch}\n${offer}\nScan my next badge: ${inviteUrl}\n${small}`] : []),
+    'Enjoy the conversation,\nQRNetworking.com by Gershon.AI', `${why}\nNo more introductions: ${stopUrl}\n${postal}`].join('\n\n') + '\n';
   const card = p => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border:1px solid #E4E7EC;border-radius:12px"><tr><td style="padding:16px 18px"><div style="font-size:17px;font-weight:bold">${esc(oneLine(p.name, 80))}</div>${role(p) ? `<div style="color:#5B6472;margin-top:2px">${esc(role(p))}</div>` : ''}<div style="margin-top:12px"><a href="${esc(link(p).url)}" style="display:inline-block;background:#0A66C2;color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:14px;font-weight:bold">${link(p).label}</a></div></td></tr></table>`;
   const htmlBody = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#141821;max-width:560px;margin:0 auto">
 <p>Hi ${esc(first(a))} and ${esc(first(b))},</p><p>${esc(met)}</p>${card(a)}${card(b)}
 ${common.length ? `<p style="margin:20px 0 6px;font-weight:bold">What you have in common</p><ul style="margin:0;padding-left:20px">${common.map(c => `<li style="margin-bottom:6px">${esc(c)}</li>`).join('')}</ul><p style="font-size:12px;color:#5B6472;margin:6px 0 0">Written by AI from your job titles and companies.</p>` : ''}
+${inviteUrl ? `<div style="margin:26px 0 0;padding:22px 20px;border-radius:14px;background:#0E1726;color:#fff;text-align:center"><div style="font-size:20px;font-weight:bold">${esc(pitch)}</div><p style="margin:8px 0 18px;color:#D9DCE6">${esc(offer)}</p><a href="${esc(inviteUrl)}" style="display:inline-block;background:#FE1B04;color:#fff;text-decoration:none;padding:14px 28px;border-radius:999px;font-size:16px;font-weight:bold">Scan my next badge</a><p style="margin:16px 0 0;font-size:13px;color:#B8BECC">${esc(small)}</p></div>` : ''}
 <p style="margin-top:22px">Enjoy the conversation,<br><b>QRNetworking.com</b> by Gershon.AI</p>
-<p style="font-size:12px;color:#5B6472;border-top:1px solid #E4E7EC;padding-top:12px">${esc(why)} <a href="${esc(stopUrl)}" style="color:#5B6472">No more introductions</a></p></div>`;
+<p style="font-size:12px;color:#5B6472;border-top:1px solid #E4E7EC;padding-top:12px">${esc(why)} <a href="${esc(stopUrl)}" style="color:#5B6472">No more introductions</a><br>${esc(postal)}</p></div>`;
   return { subject: introSubject(a, b, event), text, html: htmlBody };
 }
 
@@ -122,7 +132,8 @@ export async function runIntros(env, fetchFn = fetch) {
   // A run that was cut off: try again. Resend's idempotency key prevents a second email.
   await db.prepare("UPDATE contacts SET intro = 'pending' WHERE intro = 'sending' AND intro_at < ?").bind(minutesAgo(10)).run();
   const rows = (await db.prepare(`SELECT k.*, u.name AS u_name, u.email AS u_email, u.title AS u_title, u.company AS u_company, u.linkedin_url AS u_li,
-      EXISTS (SELECT 1 FROM intro_optouts o WHERE o.email IN (lower(u.email), lower(trim(k.email)))) AS stopped
+      EXISTS (SELECT 1 FROM intro_optouts o WHERE o.email IN (lower(u.email), lower(trim(k.email)))) AS stopped,
+      EXISTS (SELECT 1 FROM users x WHERE lower(x.email) = lower(trim(k.email))) AS b_user
     FROM contacts k JOIN users u ON u.id = k.user_id
     WHERE k.intro = 'pending' AND k.updated_at <= ?2 AND k.intro_at <= ?3 AND u.active = 1 AND u.email LIKE '%@%' AND u.company != '' AND u.linkedin_url != ''
       AND k.name != '' AND k.email LIKE '%@%' AND lower(trim(k.email)) != lower(u.email)
@@ -143,10 +154,12 @@ export async function runIntros(env, fetchFn = fetch) {
       let common = [];
       try { common = await inCommon(env, a, b, event, fetchFn); } catch (e) { console.error('intro AI', e.message); if (k.intro_tries < AI_TRIES) throw e; }
       const key = 'intro-' + (await hmac(secretOf(env), pair)).slice(0, 40);
+      const ref = k.b_user ? '' : (await hmac(secretOf(env), 'intro-ref|' + pair)).slice(0, 20);
+      const inviteUrl = ref ? (env.PUBLIC_ORIGIN || 'https://www.qrnetworking.com') + '/hi/' + ref : '';
       if (env.INTRO_SHARED === '0') {
-        for (const p of [a, b]) await send(env, [p.email], null, introEmail({ a, b, event, common, stopUrl: await stopLink(env, p.email) }), key + (p === a ? '-a' : '-b'), fetchFn);
-      } else await send(env, [a.email, b.email], [a.email, b.email], introEmail({ a, b, event, common, stopUrl: await stopLink(env) }), key, fetchFn);
-      await db.prepare('INSERT OR IGNORE INTO intros (pair, contact_id, user_id, sent_at) VALUES (?,?,?,?)').bind(pair, k.id, k.user_id, now()).run();
+        for (const p of [a, b]) await send(env, [p.email], null, introEmail({ a, b, event, common, stopUrl: await stopLink(env, p.email), inviteUrl: p === b ? inviteUrl : '' }), key + (p === a ? '-a' : '-b'), fetchFn);
+      } else await send(env, [a.email, b.email], [a.email, b.email], introEmail({ a, b, event, common, stopUrl: await stopLink(env), inviteUrl }), key, fetchFn);
+      await db.prepare('INSERT OR IGNORE INTO intros (pair, contact_id, user_id, sent_at, ref) VALUES (?,?,?,?,?)').bind(pair, k.id, k.user_id, now(), ref).run();
       await set('sent');
       sent++;
     } catch (e) {
@@ -155,6 +168,40 @@ export async function runIntros(env, fetchFn = fetch) {
     }
   }
   return sent;
+}
+
+// ---------------- the viral loop: invitation opened, then account created ----------------
+const REF = 'qn_hi';
+export async function openInvite(env, ref, url) {
+  const r = await env.DB.prepare("UPDATE intros SET opened_at = CASE WHEN opened_at = '' THEN ? ELSE opened_at END WHERE ref = ? RETURNING ref").bind(now(), ref).first();
+  return redirect('/scan', r ? { 'set-cookie': setCookie(REF, ref, { maxAge: 60 * 60 * 24 * 30, secure: url.protocol === 'https:' }) } : {});
+}
+
+// New account: did it come from an introduction (invitation link, or same email address)? Then the scanner is saved as its first contact.
+// Never throws: sign-up must go through.
+export async function joinedFromIntro(req, env, u) {
+  try {
+    const ref = cookies(req)[REF] || '', e = lower(u.email);
+    const i = (ref && await env.DB.prepare("SELECT * FROM intros WHERE ref = ? AND joined_user_id = ''").bind(ref).first())
+      || (e && await env.DB.prepare("SELECT * FROM intros WHERE ref != '' AND joined_user_id = '' AND (substr(pair, 1, length(?1) + 1) = ?1 || ' ' OR substr(pair, -length(?1) - 1) = ' ' || ?1) ORDER BY sent_at DESC LIMIT 1").bind(e).first());
+    if (!i || i.user_id === u.id) return false;
+    await env.DB.prepare('UPDATE intros SET joined_user_id = ? WHERE pair = ?').bind(u.id, i.pair).run();
+    const a = await env.DB.prepare('SELECT card_token FROM users WHERE id = ? AND active = 1').bind(i.user_id).first();
+    const card = a && await findCard(env, a.card_token);
+    if (card) {
+      const k = await env.DB.prepare('SELECT event_name FROM contacts WHERE id = ?').bind(i.contact_id).first();
+      const id = await saveCardAsContact(env, u, card, k?.event_name || '');
+      // They were introduced already, also when the new account uses another email address.
+      await env.DB.prepare("UPDATE contacts SET intro = 'sent', intro_at = ? WHERE id = ?").bind(i.sent_at, id).run();
+    }
+    return true;
+  } catch (err) { console.error('joinedFromIntro', err && err.message); return false; }
+}
+
+export async function introStats(env) {
+  const s = await env.DB.prepare("SELECT COUNT(*) AS sent, SUM(ref != '') AS invited, SUM(opened_at != '') AS opened, SUM(joined_user_id != '') AS joined FROM intros").first();
+  const tile = (label, v) => `<div class="card stat"><span class="muted small">${label}</span><b>${v || 0}</b></div>`;
+  return `<h2 style="margin:0 0 12px">New users from introduction emails</h2><div class="tiles">${tile('Introductions sent', s.sent)}${tile('People invited', s.invited)}${tile('Invitations opened', s.opened)}${tile('Accounts created', s.joined)}</div>`;
 }
 
 // ---------------- in the app ----------------
