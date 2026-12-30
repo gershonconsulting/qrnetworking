@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.12.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.12.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0008 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -23,6 +23,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Stripe test sandbox set up by Olivier 2026-12-10 (3 event products, webhook qrnetworking-worker → /stripe/webhook)
 - ✅ Stripe test secrets saved in Cloudflare (seen 2026-12-30); end-to-end test-card run still to do (needs var PAYMENTS_TEST=1)
 - ✅ v1.12.0 CES (Olivier 2026-12-30): scanner first, then registration. /scan is open without an account (link with the event filled in: /scan?event=CES%202027); scans stay on the phone (localStorage), then "Register with LinkedIn" → /app/claim saves them to the account. Email/password sign-in removed; admin invites a user by email + role and they sign in with LinkedIn. QR reader served from our own domain (public/), falls back to it if the browser's own reader fails
+- ✅ v1.12.1 Homepage opens on one huge round "Scan Badge" button (Olivier's pick, 2026-12-30) → /scan, no account; organizer sections stay below
 - ✅ v1.12.0 Stripe test keys no longer block anyone: limits and Checkout start only with live-mode keys, or with var PAYMENTS_TEST=1 to try test cards
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
 - ✅ Tests: npm test 17/17, e2e 112/112 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow

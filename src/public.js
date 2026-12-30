@@ -6,29 +6,23 @@ import { LI_ICON } from './auth.js';
 import { scannerBox, SCANNER_JS } from './app.js';
 import { PACKS as INDIV } from './billing.js'; // individual plan, 2026-12-10
 
+const SCAN_ICON = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>';
+
 // Homepage in the gershon.ai style: night-navy hero with a network of nodes, serif headline, warm horizon, cream body.
 export function homePage(user, origin) {
-  const demo = qrSvg(origin + '/c/demo', { margin: 1 });
   const big = LOGO.replace('width="28" height="28"', 'width="46" height="46"');
   const step = (n, t, d, tag) => `<div class="gc"><span class="gn">${n}</span><h3>${t}</h3><p>${d}</p><span class="gt">${tag}</span></div>`;
   const cta = user
-    ? '<a class="gb" href="/app/events">Create your event</a><a class="gb2" href="/app">Open the app →</a>'
-    : `<a class="gb" href="/scan">Scan a badge</a><a class="gb2" href="/auth/linkedin?next=%2Fapp%2Fevents">${LI_ICON} Register with LinkedIn →</a>`;
-  const body = `<div class="gh">
+    ? '<a class="gb2" href="/app/contacts">My contacts →</a>'
+    : `<a class="gb2" href="/auth/linkedin?next=%2Fapp%2Fclaim">${LI_ICON} Register with LinkedIn</a>`;
+  const body = `<div class="gh first">
 <svg class="net" viewBox="0 0 1400 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#ffffff" stroke-opacity=".14" fill="none"><path d="M120 170L560 300 780 190 1090 320 1330 210"/><path d="M560 300L700 470 1090 320"/><path d="M780 190L930 90 1330 210"/><path d="M120 170L330 60 780 190"/></g><g fill="#FE4A2E"><circle cx="120" cy="170" r="4"/><circle cx="560" cy="300" r="5"/><circle cx="780" cy="190" r="4"/><circle cx="1090" cy="320" r="6"/><circle cx="1330" cy="210" r="4"/><circle cx="700" cy="470" r="4"/><circle cx="930" cy="90" r="5"/><circle cx="330" cy="60" r="3"/></g></svg>
 <nav class="gnav"><a class="gbrand" href="/">${big}<span><b>QRNetworking</b><i>.com</i><small>by Gershon.AI</small></span></a>
 <div class="glinks"><a href="#how">How it works</a><a href="#features">Features</a><a href="/pricing">Pricing</a><a href="https://gershon.ai">Gershon.AI</a></div>
-${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" href="/login">Sign in</a>'}</nav>
-<div class="ghero"><div>
-<div class="gpills"><span class="on">Any event</span><span>LinkedIn connect</span><span>QR badges</span></div>
-<div class="geye">Event networking · by Gershon.AI</div>
-<h1>Every badge becomes<br>a <em>connection.</em></h1>
-<p class="glead">Trade show, conference, meetup or gala. Scan badges right away, no account needed. Register with LinkedIn to see every contact you scanned, or to run your own event and print its QR badges.</p>
-<div class="gctas">${cta}</div></div>
-<div class="gbadge" aria-label="Sample badge"><div class="bt"><span>Your Event 2027</span><span class="by">QRNetworking</span></div>
-<div class="bb"><div class="nm">Alex Morgan</div><div class="ti">VP Partnerships · Northwind</div><div class="qr">${demo}</div><div class="hint">Scan to connect</div></div><div class="cat">EXHIBITOR</div></div>
-</div>
-<div class="gterm"><div><span class="dot">●</span> WHAT A SCAN DOES</div><div>saves the contact to your list</div><div>opens their LinkedIn profile</div><div>drafts your follow-up email</div></div>
+${user ? '<a class="gb2 sm" href="/app">Open the app</a>' : '<a class="gb2 sm" href="/login">Sign in</a>'}</nav>
+<div class="gcenter"><h1>Every badge becomes a <em>connection.</em></h1>
+<a class="gscan" href="${user ? '/app/scan' : '/scan'}">${SCAN_ICON}<span>Scan<br>Badge</span></a>
+${user ? '' : '<p>No account needed to scan</p>'}${cta}</div>
 <div class="sky"></div></div>
 <main class="gbody">
 <section id="how"><div class="geye r">How it works</div><h2>Your event, ready in three steps.</h2>
@@ -128,7 +122,7 @@ body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#14182
 .gh{position:relative;overflow:hidden;color:#fff;background:linear-gradient(180deg,#0B1020 0%,#151B3A 52%,#3A2236 78%,#B24A2A 100%);padding:0 0 70px}
 .net{position:absolute;inset:0;width:100%;height:100%}
 .sky{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,rgba(11,16,32,0),rgba(11,16,32,.55));pointer-events:none}
-.gnav,.ghero,.gterm{position:relative;z-index:1}
+.gnav,.ghero,.gcenter{position:relative;z-index:1}
 .gnav{max-width:1160px;margin:0 auto;padding:22px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px}
 .gbrand{display:flex;align-items:center;gap:12px;color:#fff}
 .gbrand span{display:grid;grid-template-columns:auto auto;align-items:baseline;line-height:1}
@@ -148,15 +142,6 @@ body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#14182
 .gh h1 em{color:#FF5A3C;font-style:italic}
 .glead{font-size:18px;line-height:1.6;color:#D9DCE6;max-width:600px;margin:24px 0 30px}
 .gctas{display:flex;gap:14px;flex-wrap:wrap}
-.gbadge{background:#fff;color:#141821;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);max-width:300px;justify-self:end;transform:rotate(2deg)}
-.gbadge .bt{background:#0B1020;color:#fff;padding:12px 16px;font-size:13px;display:flex;justify-content:space-between}.gbadge .by{color:#FE4A2E;font-size:11px;align-self:center}
-.gbadge .bb{padding:18px 20px;text-align:center}.gbadge .nm{font-family:Fraunces,Georgia,serif;font-size:26px;font-weight:500}.gbadge .ti{font-size:13px;color:#556070;margin-top:4px}
-.gbadge .qr{width:160px;margin:14px auto 4px}.gbadge .qr svg{display:block;width:100%;height:auto}.gbadge .hint{font-size:11px;color:#556070}
-.gbadge .cat{background:#FE1B04;color:#fff;text-align:center;padding:9px;font-weight:600;letter-spacing:.14em;font-size:13px}
-.gterm{max-width:1160px;margin:10px auto 0;padding:0 28px;display:flex;justify-content:flex-end}
-.gterm{font-family:'JetBrains Mono',monospace;font-size:12px;color:#E6E8EF}
-.gterm{flex-direction:column;align-items:flex-end}.gterm>div{background:rgba(11,16,32,.72);padding:3px 14px;width:290px}.gterm>div:first-child{border-radius:10px 10px 0 0;padding-top:10px}.gterm>div:last-child{border-radius:0 0 10px 10px;padding-bottom:10px}
-.gterm .dot{color:#3BD18A}
 .gbody{max-width:1160px;margin:0 auto;padding:0 28px}
 .gbody section{padding-top:84px}
 .gbody h2{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:44px;line-height:1.1;letter-spacing:-.01em;margin:0;max-width:760px}
@@ -172,7 +157,13 @@ body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#14182
 .gbc{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .gfoot{text-align:center;color:#6B7180;font-size:13px;padding:72px 20px 40px}.gfoot a{color:#6B7180}
 .gb svg,.gb .li{width:18px;height:18px}
-@media (max-width:900px){.glinks{display:none}.ghero{grid-template-columns:minmax(0,1fr);padding-top:30px}.gh h1{font-size:46px}.gbadge{justify-self:center;transform:none}.gterm{display:none}.ggrid{grid-template-columns:minmax(0,1fr)}.gbody h2{font-size:32px}.gband{grid-template-columns:minmax(0,1fr);padding:34px 24px!important}.gbrand b{font-size:21px}}
+.gh.first{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;padding-bottom:0}.gh.first .gnav{width:100%;box-sizing:border-box}
+.gcenter{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:8px 24px 36px}
+.gcenter h1{font-size:54px}.gcenter p{margin:0;font-size:17px;color:#D9DCE6}.gcenter .gb2{gap:10px}.gcenter .gb2 svg{width:18px;height:18px}.gb2.sm{height:40px;padding:0 18px;font-size:14px}
+.gscan{box-sizing:border-box;width:min(76vw,44svh,340px);aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#FE1B04;color:#fff!important;font-size:clamp(24px,8.4vw,38px);font-weight:700;line-height:1.08;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 0 0 12px rgba(254,27,4,.2),0 22px 70px rgba(254,27,4,.5);margin:12px 0}
+.gscan svg{width:30%;height:auto}.gscan:hover{background:#E31803}.gscan:active{transform:scale(.98)}.gscan:focus-visible{outline:4px solid #fff;outline-offset:6px}
+@media (max-width:374px){.gnav{gap:8px;padding-left:14px;padding-right:14px}.gbrand i{display:none}}
+@media (max-width:900px){.gcenter h1{font-size:clamp(28px,9.4vw,42px)}.glinks{display:none}.ghero{grid-template-columns:minmax(0,1fr);padding-top:30px}.gh h1{font-size:46px}.ggrid{grid-template-columns:minmax(0,1fr)}.gbody h2{font-size:32px}.gband{grid-template-columns:minmax(0,1fr);padding:34px 24px!important}.gbrand b{font-size:21px}}
 `;
 
 export function cardPage({ c, user, origin, saved = false, eventName = '' }) {
