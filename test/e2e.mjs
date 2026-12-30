@@ -164,6 +164,10 @@ r = await member(`/app/contacts/${cAda}/intro`, { method: 'POST', form: { do: 's
 r = await anon('/introductions/stop'); ok(r.status === 200 && r.text.includes('Stop introductions'), 'opt-out page');
 r = await anon('/introductions/stop', { method: 'POST', form: { email: 'nomore@x.test' } }); ok(r.status === 200 && r.text.includes('Done'), 'opt-out saved');
 
+const l4e = who => guest('/app/scan', { method: 'POST', form: { raw: 'https://l4e.us/AKL/19645/' + who } });
+r = await l4e('GUEST/GIL/GUESTCO'); ok(r.loc.startsWith('/app/scan?e=') && r.loc.includes('your%20own%20badge'), 'own show badge refused', r.loc);
+r = await l4e('HOPPER/GRACE/NAVY'); const g1 = r.loc.split('?')[0]; r = await l4e('HOPPER/GRACE/NAVY'); ok(r.loc.startsWith(g1 + '?') && r.loc.includes('already'), 'same badge again opens the same contact', r.loc);
+
 console.log('card pages + LinkedIn');
 r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn') && r.text.includes('Register with LinkedIn to save'), 'public card page with LinkedIn connect');
 r = await anon(`/c/${tokens[1]}`); ok(r.text.includes('Find on LinkedIn') && r.text.includes('search/results/people'), 'card without LinkedIn offers LinkedIn search');

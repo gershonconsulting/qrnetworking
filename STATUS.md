@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.13.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.13.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0009 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -29,7 +29,9 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Secret OPENAI_API_KEY saved by Olivier (2026-12-30), so introductions are on. ❌ First real email (OpenAI + Resend keys end to end) not confirmed yet
 - ❌ CES/NRF badge QR codes hold only name + company: the scanner has to type B's email. No email finder (never guess addresses)
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
-- ✅ Tests: npm test 25/25, e2e 121/121 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 26/26, e2e 123/123 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+
+- ✅ v1.13.1 Scanner reads only the badge inside the red frame (before, a badge beside it, even off screen, could be read); your own show badge is refused; the same badge scanned again opens the existing contact
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)

@@ -119,12 +119,18 @@ async function claimScans(req, env, user, origin) {
   for (const s of scans) {
     const raw = clip(s?.raw, 4000);
     if (raw) {
-      const dup = await env.DB.prepare('SELECT id FROM contacts WHERE user_id = ? AND raw = ?').bind(user.id, raw).first(); // a retry after a lost answer
-      if (!dup && (await saveScan(env, user, raw, clip(s.event, 120), origin)).limit) return json({ done, limit: true });
+      if ((await saveScan(env, user, raw, clip(s.event, 120), origin)).limit) return json({ done, limit: true });
     }
     done++;
   }
   return json({ done });
+}
+
+// A trade-show badge with the user's own full name, and a company that does not contradict it (shows cut long names short).
+export function isOwnBadge(user, p) {
+  const n = s => String(s || '').normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\p{M}/gu, '').trim().toLowerCase();
+  const a = n(user.name), c = n(user.company), d = n(p.company);
+  return a.includes(' ') && a === n(p.name) && (!c || !d || c.startsWith(d) || d.startsWith(c));
 }
 
 // Save one scanned QR text. Returns { id, m } or { limit } or { error }.
@@ -137,6 +143,9 @@ async function saveScan(env, user, raw, evName, origin) {
     const id = await saveCardAsContact(env, user, card, evName);
     return id === 'LIMIT' ? { limit: true } : { id, m: `Saved ${card.name || 'contact'}.` };
   }
+  if (isOwnBadge(user, p)) return { error: 'That is your own badge. Scan the badge of the person you are meeting.' };
+  const dup = p.raw && await env.DB.prepare('SELECT id, name FROM contacts WHERE user_id = ? AND raw = ?').bind(user.id, p.raw).first();
+  if (dup) return { id: dup.id, m: `${dup.name || 'This badge'} is already in your contacts.` };
   if (!canSave(env, user)) return { limit: true };
   const id = 'k' + randomId(10), t = now();
   await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at,intro)

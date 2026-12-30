@@ -48,19 +48,38 @@
     done = true; st.textContent = 'Read! Saving…'; if (navigator.vibrate) navigator.vibrate(80);
     $('raw').value = text; f.submit();
   }
+  // Only the badge inside the red frame counts. The camera sees more than the square on screen, so without this
+  // a second badge next to the one you aim at (often your own) could be read instead.
+  function offCentre(x, y) { // 0 = middle of the picture, 1 = edge of the red frame (64% of the square)
+    var half = Math.min(v.videoWidth, v.videoHeight) * 0.32;
+    return Math.max(Math.abs(x - v.videoWidth / 2), Math.abs(y - v.videoHeight / 2)) / half;
+  }
+  function pick(codes) {
+    var best = '', d = 1;
+    codes.forEach(function (c) {
+      var o = offCentre(c.boundingBox.x + c.boundingBox.width / 2, c.boundingBox.y + c.boundingBox.height / 2);
+      if (c.rawValue && o <= d) { best = c.rawValue; d = o; }
+    });
+    return best;
+  }
+  var wide = false;
   function withJsQR() {
     if (!window.jsQR) return '';
-    var vw = v.videoWidth, vh = v.videoHeight, s = Math.min(1, 800 / Math.max(vw, vh));
-    cv.width = vw * s | 0; cv.height = vh * s | 0;
-    var c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(v, 0, 0, cv.width, cv.height);
-    var d = c.getImageData(0, 0, cv.width, cv.height), q = jsQR(d.data, d.width, d.height, { inversionAttempts: 'dontInvert' });
-    return q && q.data || '';
+    // Take turns: just the frame (skips neighbours), then the whole square (a code held close, larger than the frame).
+    var side = Math.min(v.videoWidth, v.videoHeight) * (wide ? 1 : 0.68), px = Math.min(720, side) | 0; wide = !wide;
+    var x0 = (v.videoWidth - side) / 2, y0 = (v.videoHeight - side) / 2;
+    cv.width = cv.height = px;
+    var c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(v, x0, y0, side, side, 0, 0, px, px);
+    var d = c.getImageData(0, 0, px, px), q = jsQR(d.data, px, px, { inversionAttempts: 'dontInvert' });
+    if (!q || !q.data) return '';
+    var a = q.location.topLeftCorner, z = q.location.bottomRightCorner, k = side / px;
+    return offCentre(x0 + (a.x + z.x) / 2 * k, y0 + (a.y + z.y) / 2 * k) <= 1 ? q.data : '';
   }
   async function tick() {
     if (done) return;
     if (v.readyState >= 2) {
       var text = '';
-      if (detector) { try { var r = await detector.detect(v); text = r && r[0] ? r[0].rawValue : ''; } catch (e) { detector = null; } } // broken detector: use jsQR from now on
+      if (detector) { try { text = pick(await detector.detect(v)); } catch (e) { detector = null; } } // broken detector: use jsQR from now on
       else { try { text = withJsQR(); } catch (e) {} }
       if (text) found(text);
     }

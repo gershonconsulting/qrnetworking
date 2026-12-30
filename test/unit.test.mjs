@@ -70,3 +70,13 @@ test('trade-show badge links on other hosts (NRF format) and no false positives'
   assert.notEqual(q.name, 'My-post Blog');
   assert.equal(q.website, 'https://www.example.com/blog/2026/01/my-post/comments');
 });
+
+import { isOwnBadge } from '../src/app.js';
+test('own show badge', () => {
+  const me = { name: 'Zoé Martin', company: 'Gershon Consulting' };
+  assert.ok(isOwnBadge(me, { name: 'Zoe Martin', company: 'Gershon Consult' }));
+  assert.ok(isOwnBadge({ ...me, company: '' }, { name: 'Zoe Martin', company: 'Any' }));
+  assert.ok(!isOwnBadge(me, { name: 'Zoe Martin', company: 'Other Corp' }));
+  assert.ok(!isOwnBadge(me, { name: 'Christelle Girard', company: 'Gershon Consulting' }));
+  assert.ok(!isOwnBadge({ name: '', company: '' }, { name: '', company: '' }));
+});
