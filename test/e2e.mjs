@@ -253,6 +253,7 @@ r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action
 r = await owner(`/app/events/${eventId}/delete`, { method: 'POST' }); ok(r.loc.includes('deleted'), 'event deleted');
 r = await anon(`/c/${tokens[0]}`); ok(r.status === 404, 'badge of deleted event is gone');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'delete' } }); ok(r.loc.includes('deleted'), 'user deleted');
+r = await owner('/app'); ok(r.text.includes('class="mout" href="/logout"'), 'sign out link for phones');
 r = await owner('/logout'); ok(r.status === 303, 'sign out');
 
 console.log(`\n${pass} passed, ${fail} failed`);

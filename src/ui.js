@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.17.2';
+export const VERSION = '1.17.3';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -64,12 +64,15 @@ td{font-size:14px;padding:11px 12px;border-bottom:1px solid var(--line2);vertica
 @media (max-width:860px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .foot{margin-top:auto;padding:12px;border-top:1px solid #22314A;color:#8B96A8;font-size:12px}
 .foot a{color:#C9D1DD}
+.mout{display:none}
 .main{padding:32px 36px;max-width:1100px;width:100%}
 .head{margin-bottom:22px}
 @media (max-width:860px){
   .shell{grid-template-columns:minmax(0,1fr)}
   .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px 12px;gap:4px;align-items:center}
   .brand{padding:4px 8px;width:100%}
+  .side .brand{flex:1 1 0;width:auto;min-width:calc(100% - 100px)}
+  .mout{display:flex;align-items:center;justify-content:center;min-height:44px;width:92px;margin-left:auto;border:1px solid #3A4A63;border-radius:8px;color:#fff;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}
   .nav{padding:8px 10px;font-size:13px}
   .navhead,.foot{display:none}
   .main{padding:20px 16px}
@@ -137,7 +140,7 @@ export function appPage({ title, user, active = '', body, head = '' }) {
   const mgr = `<div class="navhead">As event manager</div>${n('/app/manage', 'dash', 'Dashboard')}${n('/app/events', 'event', 'My events')}${user.role === 'admin' ? n('/app/admin', 'admin', 'Users') : ''}`;
   return page({
     title: title + ' · QRNetworking', head,
-    body: `<div class="shell"><aside class="side noprint">${brand('/app')}
+    body: `<div class="shell"><aside class="side noprint">${brand('/app')}<a class="mout" href="/logout">Sign out</a>
 <div class="navhead">As a user</div>${n('/app', 'home', 'Dashboard')}${n('/app/scan', 'scan', 'Scan a badge')}${n('/app/contacts', 'people', 'My contacts')}${n('/app/profile', 'card', 'My card')}${n('/app/plan', 'plan', 'My plan')}${mgr}
 <div class="foot"><div>${esc(user.name || user.email || 'Signed in')}</div><div style="margin-top:6px"><a href="/logout">Sign out</a> · v${VERSION}</div></div></aside>
 <main class="main">${body}${noticeHtml}</main></div>`,
