@@ -1,7 +1,7 @@
 // Individual plan (Olivier 2026-12-10): for people networking at events that don't run QRNetworking.
 // The first FREE_SCANS contacts are free, then prepaid packs (never expire) or a 7-day Show Pass.
 // Badges from a QRNetworking event (attendee cards) never count. Payment: Stripe Checkout, one-time.
-// Stripe settings are Cloudflare secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET. Until they exist, nothing is blocked.
+// Stripe settings are Cloudflare secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET. Until live-mode keys exist, nothing is blocked.
 import { esc, html, json, redirect, form, now, hmac, safeEqual } from './lib.js';
 import { appPage, flash } from './ui.js';
 
@@ -12,7 +12,9 @@ export const PACKS = [
   { key: 'pass7', lookup: 'qrn_show_pass', name: 'Show Pass', price: 79, days: 7, blurb: 'Unlimited contacts for 7 days. Made for CES, NRF and big shows.' },
 ];
 
-export const paymentsLive = env => !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
+// Stripe test keys do not count as open: real cards fail there, so people past the free contacts would be stuck.
+// PAYMENTS_TEST=1 turns limits and Checkout on with test keys (for trying it with Stripe test cards).
+export const paymentsLive = env => !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET) && (/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY) || env.PAYMENTS_TEST === '1');
 export const passActive = u => !!u.pass_until && u.pass_until > now();
 // Contacts that count are every saved contact except badges from a QRNetworking event.
 export const counts = card => !(card && card.kind === 'attendee');
@@ -32,7 +34,8 @@ export async function countSave(env, u) {
   u.scan_count = (u.scan_count || 0) + 1;
 }
 
-export function usageLine(u) {
+export function usageLine(u, live) {
+  if (!live) return 'No limit for now'; // payments are not open: nobody is blocked
   const s = usage(u);
   if (s.pass) return `Show Pass: unlimited until ${esc(u.pass_until.slice(0, 10))}`;
   return s.left ? `${s.left} of ${s.allowance} contacts left${u.contact_credits ? '' : ' (free)'}` : 'No contacts left: <a href="/app/plan">get a pack</a>';
@@ -47,7 +50,7 @@ ${live ? `<form method="post" action="/app/plan/buy"><input type="hidden" name="
   return appPage({
     title: 'My plan', user, active: 'plan',
     body: `${flash(url)}<div class="head"><h1>My plan</h1><p class="sub">Scanning badges at a QRNetworking event is always free. At other events, your first ${FREE_SCANS} contacts are free.</p></div>
-<div class="card spread"><div class="stat"><span class="muted small">Contacts counted</span><b>${s.used}</b><span class="small muted">${usageLine(user)}</span></div>
+<div class="card spread"><div class="stat"><span class="muted small">Contacts counted</span><b>${s.used}</b><span class="small muted">${usageLine(user, live)}</span></div>
 <div class="small muted">${s.pass ? '' : `${FREE_SCANS} free + ${user.contact_credits || 0} purchased`}</div></div>
 <h2 style="margin:24px 0 12px">Add contacts</h2><div class="grid3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">${PACKS.map(card).join('')}</div>
 <p class="small muted" style="margin-top:16px">One-time payments in US dollars by card through Stripe. Packs never expire. Contacts you already saved are always yours.</p>`,

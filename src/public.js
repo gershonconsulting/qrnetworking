@@ -3,6 +3,7 @@ import { esc, html } from './lib.js';
 import { publicPage, page, avatar, LOGO } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
 import { LI_ICON } from './auth.js';
+import { scannerBox, SCANNER_JS } from './app.js';
 import { PACKS as INDIV } from './billing.js'; // individual plan, 2026-12-10
 
 // Homepage in the gershon.ai style: night-navy hero with a network of nodes, serif headline, warm horizon, cream body.
@@ -12,7 +13,7 @@ export function homePage(user, origin) {
   const step = (n, t, d, tag) => `<div class="gc"><span class="gn">${n}</span><h3>${t}</h3><p>${d}</p><span class="gt">${tag}</span></div>`;
   const cta = user
     ? '<a class="gb" href="/app/events">Create your event</a><a class="gb2" href="/app">Open the app →</a>'
-    : `<a class="gb" href="/auth/linkedin?next=%2Fapp%2Fevents">${LI_ICON} Sign in with LinkedIn</a><a class="gb2" href="/login">Sign in with email →</a>`;
+    : `<a class="gb" href="/scan">Scan a badge</a><a class="gb2" href="/auth/linkedin?next=%2Fapp%2Fevents">${LI_ICON} Register with LinkedIn →</a>`;
   const body = `<div class="gh">
 <svg class="net" viewBox="0 0 1400 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#ffffff" stroke-opacity=".14" fill="none"><path d="M120 170L560 300 780 190 1090 320 1330 210"/><path d="M560 300L700 470 1090 320"/><path d="M780 190L930 90 1330 210"/><path d="M120 170L330 60 780 190"/></g><g fill="#FE4A2E"><circle cx="120" cy="170" r="4"/><circle cx="560" cy="300" r="5"/><circle cx="780" cy="190" r="4"/><circle cx="1090" cy="320" r="6"/><circle cx="1330" cy="210" r="4"/><circle cx="700" cy="470" r="4"/><circle cx="930" cy="90" r="5"/><circle cx="330" cy="60" r="3"/></g></svg>
 <nav class="gnav"><a class="gbrand" href="/">${big}<span><b>QRNetworking</b><i>.com</i><small>by Gershon.AI</small></span></a>
@@ -22,7 +23,7 @@ ${user ? '<a class="gb sm" href="/app">Open the app</a>' : '<a class="gb sm" hre
 <div class="gpills"><span class="on">Any event</span><span>LinkedIn connect</span><span>QR badges</span></div>
 <div class="geye">Event networking · by Gershon.AI</div>
 <h1>Every badge becomes<br>a <em>connection.</em></h1>
-<p class="glead">Trade show, conference, meetup or gala. Sign in with LinkedIn, create your event, upload your participants and print a QR badge for each. One scan saves the contact and opens their LinkedIn.</p>
+<p class="glead">Trade show, conference, meetup or gala. Scan badges right away, no account needed. Register with LinkedIn to see every contact you scanned, or to run your own event and print its QR badges.</p>
 <div class="gctas">${cta}</div></div>
 <div class="gbadge" aria-label="Sample badge"><div class="bt"><span>Your Event 2027</span><span class="by">QRNetworking</span></div>
 <div class="bb"><div class="nm">Alex Morgan</div><div class="ti">VP Partnerships · Northwind</div><div class="qr">${demo}</div><div class="hint">Scan to connect</div></div><div class="cat">EXHIBITOR</div></div>
@@ -50,6 +51,14 @@ ${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every 
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>${HOME_CSS}</style>`,
     body,
+  });
+}
+
+// Public scanner: no account needed. The contacts themselves are shown only after registering with LinkedIn.
+export function scanPublicPage(event = '') {
+  return publicPage({
+    title: 'Scan a badge · QRNetworking', head: SCANNER_JS,
+    body: `<div class="wrap" style="max-width:600px;margin-top:16px"><div class="head"><h1>Scan a badge</h1><p class="sub">Scan as many badges as you like. Then register with LinkedIn to see your contacts.</p></div>${scannerBox({ guest: true, event })}</div>`,
   });
 }
 
@@ -174,7 +183,7 @@ export function cardPage({ c, user, origin, saved = false, eventName = '' }) {
   const save = user
     ? (saved ? `<div class="ok">Saved to your contacts. <a href="/app/contacts">Open my contacts</a></div>`
       : `<form method="post" action="/c/${esc(token)}/save"><button class="btn dark block" type="submit">Save to my QRNetworking contacts</button></form>`)
-    : `<a class="btn dark block" href="/login?next=${encodeURIComponent('/c/' + token)}">Sign in to save this contact</a>`;
+    : `<a class="btn dark block" href="/auth/linkedin?next=${encodeURIComponent('/c/' + token)}">Register with LinkedIn to save this contact</a>`;
   return publicPage({
     title: `${c.name || 'Contact'} · QRNetworking`,
     user,
@@ -202,14 +211,14 @@ ${s('2. Information we collect', `<ul>
 <li><b>Account data</b>: your name, email, job title, company, phone and LinkedIn profile URL, entered by you, taken from LinkedIn when you sign in with it, or entered by your event organizer.</li>
 <li><b>LinkedIn sign-in</b>: if you choose "Sign in with LinkedIn", LinkedIn shares your name, email address, profile picture and a member ID (OpenID Connect scopes <span class="mono">openid profile email</span>). We do not post on LinkedIn or read your connections.</li>
 <li><b>Events and participant lists</b>: the events an organizer creates (name, dates, venue) and the participants they add or upload from a file (name, title, company, email, phone, LinkedIn URL, category such as Attendee, Exhibitor, Sponsor or Staff) to print badges. The organizer is responsible for having the right to upload that list.</li>
-<li><b>Scanned contacts</b>: when you scan a badge or QR code, the decoded text and the contact details you save, the event where you met, plus your notes.</li>
+<li><b>Scanned contacts</b>: when you scan a badge or QR code, the decoded text and the contact details you save, the event where you met, plus your notes. If you scan before registering, the scans stay in your own browser and are sent to us only when you register.</li>
 <li><b>Technical data</b>: a sign-in cookie and standard server logs (IP address, browser, time) kept by our hosting provider for security.</li></ul>`)}
-${s('3. How we use it', '<ul><li>To run your account and sign you in.</li><li>To print badges and show a contact card when a badge is scanned.</li><li>To keep your list of scanned contacts and let you export it (CSV, vCard).</li><li>To send account emails such as a temporary password.</li></ul>We do not sell personal data and we do not use it for advertising.')}
+${s('3. How we use it', '<ul><li>To run your account and sign you in.</li><li>To print badges and show a contact card when a badge is scanned.</li><li>To keep your list of scanned contacts and let you export it (CSV, vCard).</li><li>To send account emails such as an invitation.</li></ul>We do not sell personal data and we do not use it for advertising.')}
 ${s('4. Who can see what', 'Your scanned contacts and notes are visible only to you. A badge card page shows the name, title, company, picture and LinkedIn link of that badge holder to anyone who scans it; email and phone are only shared through the "Save to phone contacts" file. Each organizer sees and edits only the events they created and their participants. Gershon.AI administrators can access all accounts and events to run and support the service.')}
-${s('5. Service providers', '<ul><li>Cloudflare (hosting, database, security)</li><li>LinkedIn (optional sign-in)</li><li>Resend (account emails)</li><li>Google Fonts (typeface)</li></ul>Camera images used to scan badges are processed in your browser and never uploaded.')}
+${s('5. Service providers', '<ul><li>Cloudflare (hosting, database, security)</li><li>LinkedIn (sign-in)</li><li>Resend (account emails)</li><li>Google Fonts (typeface)</li></ul>Camera images used to scan badges are processed in your browser and never uploaded.')}
 ${s('6. Retention', 'We keep your data while your account is active. Deleting a contact removes it immediately. When an organizer deletes a user or an event, the related data is deleted. Server logs are kept for up to 30 days.')}
 ${s('7. Your rights', 'You can view, correct, export and delete your data in the app, or ask us at <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>. Depending on where you live (for example under GDPR or CCPA) you may also object to processing or complain to your data protection authority. We respond within 30 days.')}
-${s('8. Security', 'All traffic uses HTTPS. Passwords are stored as salted PBKDF2 hashes. Sign-in cookies are HTTP-only and signed.')}
+${s('8. Security', 'All traffic uses HTTPS. We never see or store your LinkedIn password. Sign-in cookies are HTTP-only and signed.')}
 ${s('9. Children', 'QRNetworking is for professionals and is not directed to children under 16.')}
 ${s('10. Changes', 'We will post any change on this page and update the effective date.')}
 </div></div>`,

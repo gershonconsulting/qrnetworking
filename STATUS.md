@@ -1,16 +1,16 @@
-# QRNetworking.com — STATUS (updated 2026-12-10)
+# QRNetworking.com — STATUS (updated 2026-12-30)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.11.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.12.0
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0008 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
 - ✅ Homepage redesigned in the gershon.ai style (v1.2.0: navy hero, serif headline, bigger logo, LinkedIn-first CTA), privacy policy, terms
-- ✅ Sign-in: email + password, built-in owner (APP_PASSWORD), Sign in with LinkedIn (OIDC, client 786zlf9s8q5jt6)
+- ✅ Sign-in: LinkedIn only (OIDC, client 786zlf9s8q5jt6). Built-in owner (APP_PASSWORD) at /login/owner, not linked anywhere
 - ✅ Personal QR card per user; badge scan page with Connect on LinkedIn / vCard / save
 - ✅ Scanner in the phone browser; contacts with notes, search, follow-up email, CSV + vCard export
 - ✅ Events: participants by form, CSV file or paste; printable QR badges on 6-per-sheet labels
-- ✅ Admin: create users (temp password, Resend email optional), reset, role, deactivate, delete
+- ✅ Admin: invite users by LinkedIn email (Resend email optional), role, deactivate, delete
 - ✅ v1.1.0 Any event, self-serve (Olivier 2026-12-10): anyone signs in with LinkedIn (OPEN_SIGNUP=1), creates their own events, uploads participants (CSV file or paste), prints badges. Organizers see only their events; admins see all. Categories: Attendee, Exhibitor, Sponsor, Staff. Scanner asks "Event you are at" (remembered); saved on each contact and used in the follow-up email
 - ✅ v1.3.0 (Olivier 2026-12-10): Staff role (admin adds it under Users): participants + badges of every event, cannot delete events or manage users. Event host company: name, contact first/last name, website/domain, LinkedIn company page; event details editable. Participant form: first + last name. /PrivacyPolicy serves the policy (LinkedIn app URL)
 - ✅ v1.4.0 (Olivier 2026-12-10 "Access as a User, As Event Manager. Dashboard"): two dashboards with a switch. As a user (/app): card, scanner, contacts. As event manager (/app/manage): events, upcoming, participants, badge scans, per-event category split and scans (own events; staff/admin see all)
@@ -21,9 +21,11 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ v1.9.0 Individual plan (Olivier 2026-12-10, src/billing.js): first 20 contacts free per account, then packs 50 = $25, 200 = $69, Show Pass 7 days unlimited = $79 (never expire). Badges from a QRNetworking event never count. users.scan_count / contact_credits / pass_until, purchases table. My plan page (/app/plan), Stripe Checkout by lookup keys qrn_pack_50 / qrn_pack_200 / qrn_show_pass, signed webhook /stripe/webhook (idempotent). Blocking after 20 starts only once both Stripe secrets exist. Shown on /pricing#individuals
 - ✅ v1.10.0 Event plans: events.plan (free 25 / p100 / p300 / p1000). Adding or importing past the limit goes to /app/events/:id/plan; Stripe Checkout (lookup keys qrn_event_100/300/1000, else inline price); upgrades pay the difference; promo % applied; 100% code (GERSHONFRIEND) = largest plan, no checkout. Admin/staff never limited. Limits only apply once both Stripe secrets exist
 - ✅ Stripe test sandbox set up by Olivier 2026-12-10 (3 event products, webhook qrnetworking-worker → /stripe/webhook)
-- ✅ Stripe test secrets saved in Cloudflare (seen 2026-12-30); end-to-end test-card run still to do
+- ✅ Stripe test secrets saved in Cloudflare (seen 2026-12-30); end-to-end test-card run still to do (needs var PAYMENTS_TEST=1)
+- ✅ v1.12.0 CES (Olivier 2026-12-30): scanner first, then registration. /scan is open without an account (link with the event filled in: /scan?event=CES%202027); scans stay on the phone (localStorage), then "Register with LinkedIn" → /app/claim saves them to the account. Email/password sign-in removed; admin invites a user by email + role and they sign in with LinkedIn. QR reader served from our own domain (public/), falls back to it if the browser's own reader fails
+- ✅ v1.12.0 Stripe test keys no longer block anyone: limits and Checkout start only with live-mode keys, or with var PAYMENTS_TEST=1 to try test cards
 - ❌ Individual products (qrn_pack_50 / qrn_pack_200 / qrn_show_pass) not in Stripe yet: checkout works anyway with inline prices
-- ✅ Tests: npm test 12/12, e2e 106/106 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
+- ✅ Tests: npm test 17/17, e2e 112/112 (local wrangler dev + D1), desktop 1366 + phone 390 px no overflow
 
 ## ❌ Open
 - ✅ Worker `qrnetworking` created from this repo (Workers Builds, branch main); Cloudflare GitHub app given access to the repo (2026-12-10)
@@ -38,4 +40,5 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Secret RESEND_API_KEY saved by Olivier in Cloudflare (2026-12-30); alerts live. Stripe secrets also saved
 
 ## Known issues
+- Contacts are saved by QR text; CES 2027 badge format not yet checked on a real badge (parser follows CES 2026)
 - Camera scanning needs HTTPS (works on the real domain / workers.dev, not on plain http)

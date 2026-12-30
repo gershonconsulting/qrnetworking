@@ -1,4 +1,5 @@
 // End-to-end check against a running worker: `npm run dev` (APP_PASSWORD=test-owner-pass in .dev.vars), then `npm run e2e`.
+// Users sign in with LinkedIn only, so the test signs their session cookie itself (the callback is covered in auth.test.mjs).
 // Uses a fresh random email each run, so it can be repeated on the same local database.
 const BASE = process.env.BASE || 'http://127.0.0.1:8787';
 const OWNER_PW = process.env.OWNER_PW || 'test-owner-pass';
@@ -7,17 +8,25 @@ const ok = (c, name, extra = '') => { if (c) { pass++; console.log('  ✓', name
 
 function agent() {
   const jar = {};
-  return async function req(path, { method = 'GET', form, multipart, headers = {} } = {}) {
+  const req = async function (path, { method = 'GET', form, json, multipart, headers = {} } = {}) {
     const h = { ...headers, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') };
     let body;
     if (form) { body = new URLSearchParams(form); h['content-type'] = 'application/x-www-form-urlencoded'; }
+    if (json) { body = JSON.stringify(json); h['content-type'] = 'application/json'; }
     if (multipart) body = multipart;
     const r = await fetch(BASE + path, { method, headers: h, body, redirect: 'manual' });
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1); }
     const text = await r.text();
     return { status: r.status, loc: r.headers.get('location') || '', text, type: r.headers.get('content-type') || '' };
   };
+  req.signInAs = async id => {
+    const body = `${id}-1-${Math.floor(Date.now() / 1000) + 3600}`;
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(OWNER_PW), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    jar.qn_s = body + '.' + Buffer.from(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(body))).toString('hex');
+  };
+  return req;
 }
+const idOf = (page, mail) => (page.split(mail)[1]?.match(/\/app\/admin\/users\/(u[a-z0-9]+)/) || [])[1];
 
 const owner = agent(), member = agent(), anon = agent();
 let r;
@@ -31,16 +40,20 @@ r = await anon('/terms'); ok(r.status === 200, 'terms page');
 r = await anon('/c/demo'); ok(r.status === 200 && r.text.includes('Alex Morgan'), 'demo card');
 r = await anon('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), '/app needs sign-in');
 r = await anon('/c/nonexistent1'); ok(r.status === 404, 'unknown card 404');
-r = await anon('/login', { method: 'POST', form: { email: '', password: 'wrong' } }); ok(r.status === 401, 'wrong owner password refused');
-r = await anon('/login', { method: 'POST', form: { email: '', password: OWNER_PW }, headers: { origin: 'https://evil.example' } }); ok(r.status === 403, 'cross-site POST refused');
+r = await anon('/login'); ok(r.status === 200 && r.text.includes('Continue with LinkedIn') && !r.text.includes('type="password"') && !r.text.includes('name="email"'), 'LinkedIn is the only way to register or sign in');
+r = await anon('/scan?event=CES%202027'); ok(r.status === 200 && r.text.includes('data-mode="guest"') && r.text.includes('value="CES 2027"') && r.text.includes('next=%2Fapp%2Fclaim'), 'scanner is open without an account');
+r = await anon('/scanner.js'); ok(r.status === 200 && r.type.includes('javascript'), 'scanner script served'); r = await anon('/jsqr-1.4.0.js'); ok(r.status === 200, 'QR reader served from our own domain');
+r = await anon('/app/claim', { method: 'POST', headers: { 'content-type': 'application/json' } }); ok(r.status === 303 && r.loc.startsWith('/login'), 'saving scans needs registration');
+r = await anon('/login/owner', { method: 'POST', form: { password: 'wrong' } }); ok(r.status === 401, 'wrong owner password refused');
+r = await anon('/login/owner', { method: 'POST', form: { password: OWNER_PW }, headers: { origin: 'https://evil.example' } }); ok(r.status === 403, 'cross-site POST refused');
 
 console.log('owner + admin');
-r = await owner('/login', { method: 'POST', form: { email: '', password: OWNER_PW } }); ok(r.status === 303 && r.loc === '/app', 'owner signs in');
+r = await owner('/login/owner', { method: 'POST', form: { password: OWNER_PW } }); ok(r.status === 303 && r.loc === '/app', 'owner signs in');
 r = await owner('/app'); ok(r.status === 200 && r.text.includes('My QR card'), 'owner home');
 const email = `m${Date.now()}@example.com`;
 r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Mia Member', email, title: 'Buyer', company: 'Acme', role: 'member' } });
-const temp = (r.text.match(/class="secret">([^<]+)</) || [])[1];
-ok(r.status === 200 && temp, 'admin creates user, temp password shown');
+ok(r.status === 303 && r.loc.includes('LinkedIn'), 'admin creates user, who signs in with LinkedIn');
+r = await owner('/app/admin'); const memberId = idOf(r.text, email); ok(memberId && !r.text.includes('Reset password'), 'new user listed, no password actions');
 r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Dup', email, role: 'member' } }); ok(r.status === 303 && r.loc.includes('already'), 'duplicate email refused');
 
 r = await owner('/app/events', { method: 'POST', form: { name: 'Test Expo 2027', starts_on: '2027-01-06', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_first_name: 'Nora', host_last_name: 'North', host_website: 'www.northwind.test', host_linkedin: 'linkedin.com/company/northwind' } });
@@ -79,10 +92,9 @@ r = await owner(`/app/events/${eventId}/attendees.csv`); ok(r.type.includes('tex
 console.log('staff');
 const staff = agent(), semail = `s${Date.now()}@example.com`;
 r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Stu Staff', email: semail, role: 'staff' } });
-const stemp = (r.text.match(/class="secret">([^<]+)</) || [])[1]; ok(stemp, 'admin adds a staff member');
+ok(r.status === 303 && r.loc.includes('LinkedIn'), 'admin adds a staff member');
 r = await owner('/app/admin'); ok(r.text.includes(semail) && r.text.includes('>Staff</span>'), 'staff shown in users');
-await staff('/login', { method: 'POST', form: { email: semail, password: stemp } });
-await staff('/app/profile', { method: 'POST', form: { what: 'password', password: 'staff-password-123' } });
+await staff.signInAs(idOf(r.text, semail));
 r = await staff('/app/events'); ok(r.status === 200 && r.text.includes('Test Expo 2027'), 'staff sees every event');
 r = await staff(`/app/events/${eventId}/attendees`, { method: 'POST', form: { name: 'Stella Staffadded', category: 'Staff' } }); ok(r.loc.includes('Added'), 'staff adds a participant');
 r = await staff(`/app/events/${eventId}/badges`); ok((r.text.match(/class="bdg /g) || []).length === 4, 'staff prints badges');
@@ -91,11 +103,9 @@ r = await staff(`/app/events/${eventId}/delete`, { method: 'POST' }); ok(r.statu
 r = await staff('/app/admin'); ok(r.status === 403, 'staff cannot open users');
 
 console.log('member');
-r = await member('/login', { method: 'POST', form: { email, password: temp } }); ok(r.status === 303 && r.loc.startsWith('/app/profile'), 'member signs in, must change password');
-r = await member('/app'); ok(r.status === 303 && r.loc.startsWith('/app/profile'), 'forced to profile until password set');
-r = await member('/app/profile', { method: 'POST', form: { what: 'password', password: 'short' } }); ok(r.loc.includes('10%20characters'), 'short password refused');
-r = await member('/app/profile', { method: 'POST', form: { what: 'password', password: 'a-good-new-password' } }); ok(r.loc.includes('Password%20saved'), 'password set');
-r = await member('/app'); ok(r.status === 200, 'member home after password');
+await member.signInAs(memberId);
+r = await member('/app'); ok(r.status === 200, 'member home');
+r = await member('/login'); ok(r.status === 303 && r.loc === '/app', 'signed-in user skips the login page');
 r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia Member', title: 'Head of Buying', company: 'Acme', linkedin_url: 'miamember' } }); ok(r.loc.includes('Card%20saved'), 'card saved');
 r = await member('/app/profile', { method: 'POST', form: { what: 'card', name: 'Mia', linkedin_url: 'https://example.com/x' } }); ok(r.loc.includes('LinkedIn%20URL'), 'bad LinkedIn URL refused');
 r = await member('/app/events'); ok(r.status === 200 && !r.text.includes('Test Expo 2027'), 'member opens own events, not others');
@@ -127,8 +137,20 @@ r = await member('/app/contacts.vcf'); ok((r.text.match(/BEGIN:VCARD/g) || []).l
 r = await owner(`/app/contacts/${c2}`); ok(r.status === 404, 'other users cannot see my contacts');
 r = await member(`/app/contacts/${c2}`, { method: 'POST', form: { delete: '1' } }); ok(r.loc.includes('deleted'), 'contact deleted');
 
+console.log('scans made before registering');
+const guest = agent(), gemail = `g${Date.now()}@example.com`;
+await owner('/app/admin/users', { method: 'POST', form: { name: 'Gil Guest', email: gemail, role: 'member' } });
+await guest.signInAs(idOf((await owner('/app/admin')).text, gemail));
+const claim = async scans => JSON.parse((await guest('/app/claim', { method: 'POST', json: { scans } })).text);
+const ces = { raw: 'https://l4e.us/AKL/19645/LOVELACE/ADA/ANALYTICAL-ENGINES', event: 'CES 2027' };
+let cl = await claim([ces, { raw: `${BASE}/c/${tokens[0]}`, event: 'CES 2027' }, { raw: 'https://www.qrnetworking.com/c/gonebadge99' }, { raw: '' }]);
+ok(cl.done === 4 && !cl.limit, 'earlier scans are taken in, bad ones skipped', JSON.stringify(cl));
+cl = await claim([ces]); ok(cl.done === 1, 'retry accepted');
+r = await guest('/app/contacts'); ok((r.text.match(/Ada Lovelace/g) || []).length === 1 && r.text.includes('Analytical Engines') && r.text.includes('CES 2027') && r.text.includes('2 contacts'), 'visitor sees earlier scans once registered, without duplicates');
+r = await guest('/scan'); ok(r.status === 303 && r.loc === '/app/scan', 'registered visitor goes to the full scanner');
+
 console.log('card pages + LinkedIn');
-r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn') && r.text.includes('Sign in to save'), 'public card page with LinkedIn connect');
+r = await anon(`/c/${tokens[0]}`); ok(r.status === 200 && r.text.includes('linkedin.com/in/anasilva') && r.text.includes('Connect on LinkedIn') && r.text.includes('Register with LinkedIn to save'), 'public card page with LinkedIn connect');
 r = await anon(`/c/${tokens[1]}`); ok(r.text.includes('Find on LinkedIn') && r.text.includes('search/results/people'), 'card without LinkedIn offers LinkedIn search');
 r = await anon(`/c/${tokens[1]}.vcf`); ok(r.type.includes('vcard') && r.text.includes('BEGIN:VCARD'), 'card vCard download');
 r = await member(`/c/${tokens[1]}/save`, { method: 'POST' }); ok(r.status === 303 && r.loc.includes('/app/contacts/'), 'save from card page');
@@ -137,11 +159,10 @@ r = await anon('/auth/linkedin'); ok(r.status === 302 && r.loc.startsWith('https
 r = await anon('/callback?code=x&state=forged.sig'); ok(r.status === 303 && r.loc.includes('expired'), 'forged LinkedIn state refused');
 
 console.log('admin actions');
-r = await owner('/app/admin'); const uid = (r.text.match(new RegExp(`/app/admin/users/(u[a-z0-9]+)"[\\s\\S]*?`)) || [])[1];
-const memberId = (r.text.split(email)[1].match(/\/app\/admin\/users\/(u[a-z0-9]+)/) || [])[1];
+r = await owner('/app/admin');
 ok(r.text.includes(email), 'admin sees new user');
 
-console.log('individual plan (needs STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET=whsec_localtest in .dev.vars)');
+console.log('individual plan (needs PAYMENTS_TEST=1 + STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET=whsec_localtest in .dev.vars)');
 const WH = process.env.WH_SECRET || 'whsec_localtest';
 r = await anon('/pricing'); ok(r.text.includes('id="individuals"') && r.text.includes('Show Pass') && r.text.includes('$25') && r.text.includes('$69') && r.text.includes('$79'), 'pricing shows individual plans');
 r = await member('/app/plan'); ok(r.status === 200 && r.text.includes('18 of 20 contacts left'), 'event badges do not count (2 of 20 used)', (r.text.match(/\d+ of \d+ contacts left/) || [])[0]);
@@ -179,12 +200,10 @@ r = await owner(`/app/events/${promoEv}`); ok(r.text.includes('Event 1,000 plan'
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'deactivate' } }); ok(r.loc.includes('deactivated'), 'deactivate user');
 r = await member('/app'); ok(r.status === 303 && r.loc.startsWith('/login'), 'deactivated user signed out');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'activate' } }); ok(r.loc.includes('active'), 'reactivate');
-r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'reset' } }); ok(/class="secret"/.test(r.text), 'reset password shows new temp password');
 r = await owner(`/app/events/${eventId}/delete`, { method: 'POST' }); ok(r.loc.includes('deleted'), 'event deleted');
 r = await anon(`/c/${tokens[0]}`); ok(r.status === 404, 'badge of deleted event is gone');
 r = await owner(`/app/admin/users/${memberId}`, { method: 'POST', form: { action: 'delete' } }); ok(r.loc.includes('deleted'), 'user deleted');
 r = await owner('/logout'); ok(r.status === 303, 'sign out');
-void uid;
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

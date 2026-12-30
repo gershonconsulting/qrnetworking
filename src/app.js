@@ -1,11 +1,11 @@
 // Signed-in app: home, scanner, contacts, my card, events & badges (any signed-in organizer, own events), users (admin).
-import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, normLinkedIn, normUrl, isEmail, slugify, hashPassword, checkPassword, tempPassword } from './lib.js';
-import { appPage, avatar, flash, modeSwitch } from './ui.js';
+import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, normLinkedIn, normUrl, isEmail, slugify } from './lib.js';
+import { appPage, avatar, flash, modeSwitch, VERSION } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
-import { sessionCookie, newUser, LI_ICON } from './auth.js';
+import { newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
 import { sendEmail } from './mail.js';
-import { canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
+import { paymentsLive, canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
 const go = (path, m, e) => redirect(path + (m ? (path.includes('?') ? '&' : '?') + 'm=' + encodeURIComponent(m) : '') + (e ? (path.includes('?') || m ? '&' : '?') + 'e=' + encodeURIComponent(e) : ''));
@@ -50,10 +50,10 @@ async function home(env, user, url, origin) {
   const evCount = await env.DB.prepare('SELECT COUNT(*) AS n FROM events WHERE created_by = ?').bind(user.id).first();
   return appPage({
     title: 'Home', user, active: 'home',
-    body: `${flash(url)}${modeSwitch('user')}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Your networking dashboard: scan badges, show your QR card, follow up.</p></div>
+    head: WAITING_JS, body: `${flash(url)}${WAITING}${modeSwitch('user')}<div class="head"><h1>Hi ${esc((user.name || '').split(' ')[0] || 'there')}</h1><p class="sub">Your networking dashboard: scan badges, show your QR card, follow up.</p></div>
 <div class="grid2" style="gap:16px">
   <div class="card stack"><h2>Scan a badge</h2><p class="muted small" style="margin:6px 0 0">Opens your phone camera. Works with QRNetworking badges, vCards and most event badges.</p><a class="btn block" href="/app/scan">Open scanner</a>
-  <div class="spread"><div class="stat"><span class="muted small">Contacts saved</span><b>${c.n}</b><span class="small muted">${usageLine(user)} · <a href="/app/plan">My plan</a></span></div><a class="btn ghost sm" href="/app/contacts">My contacts</a></div></div>
+  <div class="spread"><div class="stat"><span class="muted small">Contacts saved</span><b>${c.n}</b><span class="small muted">${usageLine(user, paymentsLive(env))} · <a href="/app/plan">My plan</a></span></div><a class="btn ghost sm" href="/app/contacts">My contacts</a></div></div>
   <div class="card stack" style="text-align:center"><h2>My QR card</h2><div class="qr" style="width:200px;margin:8px auto">${qrSvg(cardUrl)}</div>
   <div class="small muted">Let people scan this to get your card${user.linkedin_url ? ' and LinkedIn' : ''}.</div>
   ${user.linkedin_url ? '' : '<div class="notice small">Add your LinkedIn profile in <a href="/app/profile">My card</a> so people can connect with you.</div>'}</div>
@@ -73,45 +73,75 @@ function contactTable(rows) {
 }
 
 // ---------------- scanner ----------------
-function scanPage(user, url, choices = [], current = '') {
-  return appPage({
-    title: 'Scan', user, active: 'scan',
-    head: '<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>',
-    body: `${flash(url)}<div class="head"><h1>Scan a badge</h1><p class="sub">Point your camera at the QR code. The contact is saved as soon as it is read.</p></div>
-<div class="card stack" style="max-width:560px">
+const WAITING_JS = `<script src="/scanner.js?v=${VERSION}" defer></script>`; // shows the "scans waiting" reminder
+export const SCANNER_JS = '<script src="/jsqr-1.4.0.js" defer></script>' + WAITING_JS;
+// Shared by /app/scan and the public /scan (guest: scans are kept on the phone until the visitor registers).
+export function scannerBox({ guest = false, event = '', choices = [] } = {}) {
+  return `<div class="card stack" id="scanner" data-mode="${guest ? 'guest' : 'user'}" style="max-width:560px">
 <div id="camwrap" style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:1/1;display:none"><video id="cam" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
 <div style="position:absolute;inset:18%;border:3px solid #FE1B04;border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div></div>
 <canvas id="cv" hidden></canvas>
-<div id="status" class="muted small">Camera is off.</div>
+<div id="status" class="muted small" role="status">Camera is off.</div>
 <button class="btn block" id="start" type="button">Start camera</button>
+${guest ? `<div id="reg" class="stack" style="display:none"><div style="text-align:center;margin-bottom:12px"><b id="n" style="font-size:34px">0</b> <span id="nword">badges scanned</span></div>
+<a class="btn li block" href="/auth/linkedin?next=%2Fapp%2Fclaim">${LI_ICON} Register with LinkedIn to see them</a>
+<div class="small muted" style="text-align:center;margin-top:8px">Your scans stay on this phone until you register.</div></div>` : ''}
 <form method="post" action="/app/scan" id="f"><input type="hidden" name="raw" id="raw">
-<div class="field"><label class="l" for="ev">Event you are at</label><input class="inp" id="ev" name="event" list="evlist" value="${esc(current)}" placeholder="Type the event name, e.g. Spring Summit 2027" maxlength="120"><datalist id="evlist">${choices.map(c => `<option value="${esc(c)}">`).join('')}</datalist><div class="small muted" style="margin-top:4px">Saved with each contact and used in your follow-up email.</div></div>
+<div class="field"><label class="l" for="ev">Event you are at</label><input class="inp" id="ev" name="event" list="evlist" value="${esc(event)}" placeholder="Type the event name, e.g. CES 2027" maxlength="120"><datalist id="evlist">${choices.map(c => `<option value="${esc(c)}">`).join('')}</datalist><div class="small muted" style="margin-top:4px">Saved with each contact and used in your follow-up email.</div></div>
 <details><summary class="small muted" style="cursor:pointer">No camera? Paste the QR text or a LinkedIn URL</summary>
-<div style="margin-top:10px"><textarea class="inp" name="manual" placeholder="https://www.qrnetworking.com/c/… or BEGIN:VCARD…"></textarea><button class="btn ghost sm" style="margin-top:8px" type="submit">Save</button></div></details></form>
-</div>
-<script>
-(function(){
-  var v=document.getElementById('cam'),cv=document.getElementById('cv'),st=document.getElementById('status'),b=document.getElementById('start'),wrap=document.getElementById('camwrap');
-  var done=false,detector=null;
-  if('BarcodeDetector' in window){try{detector=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
-  function found(text){if(done||!text)return;done=true;st.textContent='Read! Saving…';if(navigator.vibrate)navigator.vibrate(80);document.getElementById('raw').value=text;document.getElementById('f').submit();}
-  async function tick(){
-    if(done)return;
-    if(v.readyState>=2){
-      try{
-        if(detector){var r=await detector.detect(v);if(r&&r[0])return found(r[0].rawValue);}
-        else if(window.jsQR){var w=v.videoWidth,h=v.videoHeight,s=Math.min(1,640/Math.max(w,h));cv.width=w*s|0;cv.height=h*s|0;var c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(v,0,0,cv.width,cv.height);var d=c.getImageData(0,0,cv.width,cv.height);var q=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});if(q&&q.data)return found(q.data);}
-      }catch(e){}
-    }
-    requestAnimationFrame(tick);
-  }
-  b.onclick=async function(){
-    try{var s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});v.srcObject=s;await v.play();wrap.style.display='block';b.style.display='none';st.textContent='Looking for a QR code…';tick();}
-    catch(e){st.textContent='Could not open the camera ('+(e&&e.name||'error')+'). Allow camera access for this site, or paste the QR text below.';}
-  };
-})();
-</script>`,
+<div style="margin-top:10px"><textarea class="inp" name="manual" id="manual" placeholder="https://www.qrnetworking.com/c/… or BEGIN:VCARD…"></textarea><button class="btn ghost sm" style="margin-top:8px" type="submit">Save</button></div></details></form>
+</div>`;
+}
+const WAITING = '<div id="waiting" class="notice" style="display:none;margin-bottom:16px"><b id="waitn"></b> scanned before you signed in, still on this phone. <a href="/app/claim">Add to my contacts</a></div>';
+
+function scanPage(user, url, choices = [], current = '') {
+  return appPage({
+    title: 'Scan', user, active: 'scan', head: SCANNER_JS,
+    body: `${flash(url)}${WAITING}<div class="head"><h1>Scan a badge</h1><p class="sub">Point your camera at the QR code. The contact is saved as soon as it is read.</p></div>
+${scannerBox({ event: current, choices })}`,
   });
+}
+
+function claimPage(user) {
+  return appPage({
+    title: 'Your scans', user, active: 'people',
+    head: WAITING_JS + `<script src="/claim.js?v=${VERSION}" defer></script>`,
+    body: `<div class="head"><h1>Your scans</h1></div><div class="card stack" style="max-width:560px"><div id="st" role="status">Saving your scans…</div><button class="btn" id="retry" type="button" style="display:none">Try again</button></div>`,
+  });
+}
+
+// Scans made before registering. Answers how many of the sent scans are dealt with, in order; stops at the plan limit.
+async function claimScans(req, env, user, origin) {
+  const f = await req.json().catch(() => ({}));
+  const scans = (Array.isArray(f?.scans) ? f.scans : []).slice(0, 5); // keeps each request under D1's query limit
+  let done = 0;
+  for (const s of scans) {
+    const raw = clip(s?.raw, 4000);
+    if (raw) {
+      const dup = await env.DB.prepare('SELECT id FROM contacts WHERE user_id = ? AND raw = ?').bind(user.id, raw).first(); // a retry after a lost answer
+      if (!dup && (await saveScan(env, user, raw, clip(s.event, 120), origin)).limit) return json({ done, limit: true });
+    }
+    done++;
+  }
+  return json({ done });
+}
+
+// Save one scanned QR text. Returns { id, m } or { limit } or { error }.
+async function saveScan(env, user, raw, evName, origin) {
+  const p = parseScan(raw, origin);
+  if (p.token) {
+    const card = await findCard(env, p.token);
+    if (!card) return { error: 'This QRNetworking badge does not exist anymore.' };
+    if (card.card_token === user.card_token) return { error: 'That is your own card.' };
+    const id = await saveCardAsContact(env, user, card, evName);
+    return id === 'LIMIT' ? { limit: true } : { id, m: `Saved ${card.name || 'contact'}.` };
+  }
+  if (!canSave(env, user)) return { limit: true };
+  const id = 'k' + randomId(10), t = now();
+  await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at)
+    VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, evName, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t).run();
+  await countSave(env, user);
+  return { id, m: p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.' };
 }
 
 async function handleScan(req, env, user, origin) {
@@ -120,23 +150,10 @@ async function handleScan(req, env, user, origin) {
   if (!raw) return go('/app/scan', '', 'Nothing was read. Try again.');
   const evName = clip(f.event, 120);
   const ck = { 'set-cookie': setCookie('qn_ev', encodeURIComponent(evName), { maxAge: evName ? 60 * 60 * 24 * 30 : 0, secure: new URL(req.url).protocol === 'https:' }) };
-  const done = (id, m) => redirect('/app/contacts/' + id + '?m=' + encodeURIComponent(m), ck);
-  const limitHit = () => redirect('/app/plan?e=' + encodeURIComponent(`You used your included contacts. Get a pack or a Show Pass to keep scanning. Badges from QRNetworking events stay free.`), ck);
-  const p = parseScan(raw, origin);
-  if (p.token) {
-    const card = await findCard(env, p.token);
-    if (!card) return go('/app/scan', '', 'This QRNetworking badge does not exist anymore.');
-    if (card.card_token === user.card_token) return go('/app/scan', '', 'That is your own card.');
-    const id = await saveCardAsContact(env, user, card, evName);
-    if (id === 'LIMIT') return limitHit();
-    return done(id, `Saved ${card.name || 'contact'}.`);
-  }
-  if (!canSave(env, user)) return limitHit();
-  const id = 'k' + randomId(10), t = now();
-  await env.DB.prepare(`INSERT INTO contacts (id,user_id,event_id,source_token,event_name,name,title,company,email,phone,linkedin_url,website,notes,raw,created_at,updated_at)
-    VALUES (?,?,NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.id, evName, clip(p.name), clip(p.title), clip(p.company), clip(p.email), clip(p.phone), p.linkedin_url, p.website, clip(p.notes, 2000), p.raw, t, t).run();
-  await countSave(env, user);
-  return done(id, p.name || p.email || p.linkedin_url ? 'Contact saved. Check the details below.' : 'Saved what the QR code contained. Please fill in the name.');
+  const r = await saveScan(env, user, raw, evName, origin);
+  if (r.limit) return redirect('/app/plan?e=' + encodeURIComponent('You used your included contacts. Get a pack or a Show Pass to keep scanning. Badges from QRNetworking events stay free.'), ck);
+  if (r.error) return go('/app/scan', '', r.error);
+  return redirect('/app/contacts/' + r.id + '?m=' + encodeURIComponent(r.m), ck);
 }
 
 // ---------------- contacts ----------------
@@ -148,8 +165,8 @@ async function contactsPage(env, user, url) {
     rows = (await env.DB.prepare('SELECT * FROM contacts WHERE user_id = ?1 AND (name LIKE ?2 OR company LIKE ?2 OR email LIKE ?2 OR title LIKE ?2 OR notes LIKE ?2) ORDER BY created_at DESC LIMIT 500').bind(user.id, like).all()).results;
   } else rows = (await env.DB.prepare('SELECT * FROM contacts WHERE user_id = ? ORDER BY created_at DESC LIMIT 500').bind(user.id).all()).results;
   return appPage({
-    title: 'My contacts', user, active: 'people',
-    body: `${flash(url)}<div class="head spread"><div><h1>My contacts</h1><p class="sub">${rows.length}${rows.length === 500 ? '+' : ''} contact${rows.length === 1 ? '' : 's'}${q ? ` matching “${esc(q)}”` : ''}</p></div>
+    title: 'My contacts', user, active: 'people', head: WAITING_JS,
+    body: `${flash(url)}${WAITING}<div class="head spread"><div><h1>My contacts</h1><p class="sub">${rows.length}${rows.length === 500 ? '+' : ''} contact${rows.length === 1 ? '' : 's'}${q ? ` matching “${esc(q)}”` : ''}</p></div>
 <div class="row"><a class="btn ghost sm" href="/app/contacts.csv">Download CSV</a><a class="btn ghost sm" href="/app/contacts.vcf">Download vCards</a><a class="btn sm" href="/app/scan">Scan</a></div></div>
 <form class="row" style="margin-bottom:16px" method="get"><input class="inp" name="q" value="${esc(q)}" placeholder="Search name, company, email, notes" style="max-width:380px"><button class="btn ghost sm" type="submit">Search</button>${q ? '<a class="small" href="/app/contacts">Clear</a>' : ''}</form>
 ${rows.length ? contactTable(rows) : '<div class="card muted">No contacts yet. <a href="/app/scan">Scan your first badge</a>.</div>'}`,
@@ -220,12 +237,8 @@ ${f('linkedin_url', 'LinkedIn profile URL', user.linkedin_url, 'url', 'https://w
 <button class="btn" type="submit">Save my card</button></form>
 <div class="card stack"><h2>LinkedIn</h2>${user.li_sub
   ? `<div class="row">${avatar(user.name, user.li_picture)}<div class="small">Connected. You can sign in with LinkedIn.</div></div>`
-  : liReady ? `<p class="muted small" style="margin:0">Connect LinkedIn to sign in with one click and show your LinkedIn photo on your card.</p><a class="btn li" href="/auth/linkedin?next=/app/profile">${LI_ICON} Connect LinkedIn</a>`
+  : liReady ? `<p class="muted small" style="margin:0">Connect LinkedIn to show your LinkedIn photo on your card.</p><a class="btn li" href="/auth/linkedin?next=/app/profile">${LI_ICON} Connect LinkedIn</a>`
   : '<p class="muted small" style="margin:0">LinkedIn sign-in is not configured yet.</p>'}</div>
-<form class="card" method="post" action="/app/profile"><input type="hidden" name="what" value="password"><h2 style="margin-bottom:12px">${user.pw_hash ? 'Change password' : 'Set a password'}</h2>
-${user.email ? '' : '<p class="muted small">Add an email to your account (ask an admin) to sign in with a password.</p>'}
-${user.pw_hash && !user.must_change ? f('current', 'Current password', '', 'password') : ''}${f('password', 'New password (10+ characters)', '', 'password')}
-<button class="btn ghost" type="submit">Save password</button></form>
 </div>
 <div class="card stack" style="text-align:center"><div class="qr" style="width:240px;margin:0 auto">${qrSvg(origin + '/c/' + user.card_token)}</div>
 <div class="small muted">${esc(origin.replace(/^https?:\/\//, ''))}/c/${esc(user.card_token)}</div>
@@ -236,15 +249,6 @@ ${user.pw_hash && !user.must_change ? f('current', 'Current password', '', 'pass
 
 async function updateProfile(req, env, user, url) {
   const f = await form(req);
-  if (f.what === 'password') {
-    const pw = String(f.password || '');
-    if (pw.length < 10) return go('/app/profile', '', 'Use at least 10 characters.');
-    if (user.pw_hash && !user.must_change && !(await checkPassword(String(f.current || ''), user.pw_salt, user.pw_hash))) return go('/app/profile', '', 'Current password is wrong.');
-    const h = await hashPassword(pw);
-    const sv = user.sv + 1;
-    await env.DB.prepare('UPDATE users SET pw_salt = ?, pw_hash = ?, must_change = 0, sv = ? WHERE id = ?').bind(h.salt, h.hash, sv, user.id).run();
-    return redirect('/app/profile?m=' + encodeURIComponent('Password saved.'), { 'set-cookie': await sessionCookie(env, { ...user, sv }, url) });
-  }
   const li = f.linkedin_url ? normLinkedIn(f.linkedin_url) : '';
   if (f.linkedin_url && !li) return go('/app/profile', '', 'That LinkedIn URL does not look right (it should contain linkedin.com/in/…).');
   await env.DB.prepare('UPDATE users SET name = ?, title = ?, company = ?, phone = ?, linkedin_url = ? WHERE id = ?')
@@ -451,24 +455,24 @@ async function singleBadge(env, user, token, origin) {
 }
 
 // ---------------- users (admin) ----------------
-async function adminPage(env, user, url, created) {
+async function adminPage(env, user, url) {
   const users = (await env.DB.prepare('SELECT u.*, (SELECT COUNT(*) FROM contacts k WHERE k.user_id = u.id) AS n FROM users u ORDER BY u.created_at DESC').all()).results;
   return appPage({
     title: 'Users', user, active: 'admin',
-    body: `${flash(url)}${created || ''}<div class="head"><h1>Users</h1><p class="sub">Create accounts for attendees, staff and other organizers.</p></div>
+    body: `${flash(url)}<div class="head"><h1>Users</h1><p class="sub">Create accounts for attendees, staff and other organizers.</p></div>
 <div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Contacts</th><th>Last sign-in</th><th></th></tr></thead><tbody>${users.map(u => `<tr>
 <td><div class="row" style="flex-wrap:nowrap">${avatar(u.name, u.li_picture)}<div><b>${esc(u.name || '—')}</b><div class="small muted">${esc(u.email || (u.id === 'owner' ? 'built-in owner' : ''))}${u.li_sub ? ' · LinkedIn' : ''}</div></div></div></td>
 <td><span class="pill${u.role === 'admin' ? ' red' : u.role === 'staff' ? ' green' : ''}">${ROLE_LABEL[u.role] || 'Member'}</span></td>
-<td>${u.active ? '<span class="pill green">Active</span>' : '<span class="pill">Deactivated</span>'}${u.must_change ? ' <span class="pill">Invited</span>' : ''}</td>
+<td>${u.active ? '<span class="pill green">Active</span>' : '<span class="pill">Deactivated</span>'}${u.li_sub || u.id === 'owner' ? '' : ' <span class="pill">Invited</span>'}</td>
 <td class="mono">${u.n}</td><td class="small muted">${esc((u.last_login || '').slice(0, 16).replace('T', ' '))}</td>
 <td>${u.id === 'owner' || u.id === user.id ? '' : `<form method="post" action="/app/admin/users/${esc(u.id)}" class="row" style="gap:6px;flex-wrap:nowrap">
-<select class="inp" name="action" style="height:34px;font-size:13px;width:auto"><option value="">Choose…</option>${u.email ? '<option value="reset">Reset password</option>' : ''}${['member', 'staff', 'admin'].filter(r => r !== (u.role || 'member')).map(r => `<option value="${r}">Make ${ROLE_LABEL[r].toLowerCase()}</option>`).join('')}<option value="${u.active ? 'deactivate' : 'activate'}">${u.active ? 'Deactivate' : 'Reactivate'}</option><option value="delete">Delete</option></select>
+<select class="inp" name="action" style="height:34px;font-size:13px;width:auto"><option value="">Choose…</option>${['member', 'staff', 'admin'].filter(r => r !== (u.role || 'member')).map(r => `<option value="${r}">Make ${ROLE_LABEL[r].toLowerCase()}</option>`).join('')}<option value="${u.active ? 'deactivate' : 'activate'}">${u.active ? 'Deactivate' : 'Reactivate'}</option><option value="delete">Delete</option></select>
 <button class="btn ghost sm" type="submit">Apply</button></form>`}</td></tr>`).join('')}</tbody></table></div>
 <form class="card" method="post" action="/app/admin/users" style="max-width:640px"><h2 style="margin-bottom:14px">New user</h2>
 <div class="grid2"><div class="field"><label class="l" for="n">Name</label><input class="inp" id="n" name="name" required></div><div class="field"><label class="l" for="em">Email</label><input class="inp" id="em" name="email" type="email" required></div></div>
 <div class="grid2"><div class="field"><label class="l" for="ti">Title</label><input class="inp" id="ti" name="title"></div><div class="field"><label class="l" for="co">Company</label><input class="inp" id="co" name="company"></div></div>
 <div class="field"><label class="l" for="ro">Role</label><select class="inp" id="ro" name="role"><option value="member">Member (scan, contacts, own card, own events)</option><option value="staff">Staff (also participants and badges of every event)</option><option value="admin">Admin (also delete events and manage users)</option></select></div>
-<p class="muted small">They get a temporary password${env.RESEND_API_KEY ? ' by email' : ''} and choose their own at first sign-in. They can also sign in with LinkedIn using the same email.</p>
+<p class="muted small">They sign in with LinkedIn. Use the email of their LinkedIn account, so they get this role at first sign-in.${env.RESEND_API_KEY ? ' We email them the link.' : ''}</p>
 <button class="btn" type="submit">Create user</button></form>
 ${await promoSection(env)}`,
   });
@@ -500,38 +504,26 @@ async function promoAction(req, env) {
   return go('/app/admin', `Code ${code} turned ${f.action === 'on' ? 'on' : 'off'}.`);
 }
 
-function tempBox(name, email, pw, mailed) {
-  return `<div class="ok stack" style="margin-bottom:16px"><div><b>${esc(name)}</b> can now sign in with <b>${esc(email)}</b>${mailed ? ' (email sent)' : ''}. Temporary password, shown once:</div><div><span class="secret">${esc(pw)}</span></div></div>`;
-}
-
-async function createUser(req, env, user, url, origin) {
+async function createUser(req, env, origin) {
   const f = await form(req);
   const email = String(f.email || '').toLowerCase().trim();
   if (!isEmail(email)) return go('/app/admin', '', 'Enter a valid email.');
   if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return go('/app/admin', '', 'A user with that email already exists.');
-  const pw = tempPassword();
   const name = clip(f.name, 120);
-  const u = await newUser(env, { email, name, role: ROLES.includes(f.role) ? f.role : 'member', password: pw, mustChange: 1 });
+  const u = await newUser(env, { email, name, role: ROLES.includes(f.role) ? f.role : 'member' });
   await env.DB.prepare('UPDATE users SET title = ?, company = ? WHERE id = ?').bind(clip(f.title), clip(f.company), u.id).run();
   await env.DB.prepare('UPDATE attendees SET user_id = ? WHERE email = ? AND user_id IS NULL').bind(u.id, email).run();
   const mailed = await sendEmail(env, email, 'Your QRNetworking account',
-    `Hi ${name.split(' ')[0] || ''},\n\nAn account was created for you on QRNetworking.com.\n\nSign in: ${origin}/login\nEmail: ${email}\nTemporary password: ${pw}\n\nYou will choose your own password after signing in. You can also use "Sign in with LinkedIn" with this email.\n\nQRNetworking by Gershon.AI`);
-  return html(await adminPage(env, user, url, tempBox(name, email, pw, mailed)));
+    `Hi ${name.split(' ')[0] || ''},\n\nAn account was created for you on QRNetworking.com.\n\nSign in: ${origin}/login\n\nUse "Sign in with LinkedIn" with the LinkedIn account that has this email: ${email}\n\nQRNetworking by Gershon.AI`);
+  return go('/app/admin', `${name || email} can now sign in with LinkedIn (${email})${mailed ? '. Email sent.' : '. No email was sent, so tell them to go to ' + origin + '/login.'}`);
 }
 
-async function userAction(req, env, user, url, id, origin) {
+async function userAction(req, env, user, id) {
   if (id === 'owner' || id === user.id) return go('/app/admin', '', 'You cannot change this account here.');
   const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
   if (!u) return null;
   const f = await form(req);
   switch (f.action) {
-    case 'reset': {
-      if (!u.email) return go('/app/admin', '', 'This user has no email.');
-      const pw = tempPassword(), h = await hashPassword(pw);
-      await env.DB.prepare('UPDATE users SET pw_salt = ?, pw_hash = ?, must_change = 1, sv = sv + 1 WHERE id = ?').bind(h.salt, h.hash, id).run();
-      const mailed = await sendEmail(env, u.email, 'Your QRNetworking password was reset', `Hi,\n\nYour QRNetworking password was reset.\n\nSign in: ${origin}/login\nTemporary password: ${pw}\n\nQRNetworking by Gershon.AI`);
-      return html(await adminPage(env, user, url, tempBox(u.name, u.email, pw, mailed)));
-    }
     case 'admin': case 'member': case 'staff':
       await env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(f.action, id).run();
       return go('/app/admin', `${u.name || u.email} is now ${f.action === 'admin' ? 'an admin' : f.action === 'staff' ? 'staff' : 'a member'}.`);
@@ -564,6 +556,7 @@ export async function appRoutes(req, env, url, user, origin) {
   if (p === '/app/plan/buy' && m === 'POST') return buy(req, env, user, origin);
   if (p === '/app/manage') return html(await managerDashboard(env, user, url));
   if (p === '/app/scan') return m === 'POST' ? handleScan(req, env, user, origin) : html(scanPage(user, url, await eventChoices(env, user), decodeURIComponent(cookies(req).qn_ev || '')));
+  if (p === '/app/claim') return m === 'POST' ? claimScans(req, env, user, origin) : html(claimPage(user));
   if (p === '/app/contacts') return html(await contactsPage(env, user, url));
   if (p === '/app/contacts.csv') return exportContacts(env, user, 'csv');
   if (p === '/app/contacts.vcf') return exportContacts(env, user, 'vcf');
@@ -607,8 +600,8 @@ export async function appRoutes(req, env, url, user, origin) {
   if (!admin) return p.startsWith('/app/admin') ? forbidden() : null;
   if (p === '/app/admin') return html(await adminPage(env, user, url));
   if (p === '/app/admin/promo' && m === 'POST') return promoAction(req, env);
-  if (p === '/app/admin/users' && m === 'POST') return createUser(req, env, user, url, origin);
-  if ((mm = p.match(/^\/app\/admin\/users\/(u[a-z0-9]+)$/)) && m === 'POST') return userAction(req, env, user, url, mm[1], origin);
+  if (p === '/app/admin/users' && m === 'POST') return createUser(req, env, origin);
+  if ((mm = p.match(/^\/app\/admin\/users\/(u[a-z0-9]+)$/)) && m === 'POST') return userAction(req, env, user, mm[1]);
   return null;
 }
 

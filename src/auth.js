@@ -1,5 +1,5 @@
-// Sign-in: email + password (admin-created users), built-in owner (APP_PASSWORD), and Sign in with LinkedIn (OpenID Connect).
-import { esc, html, redirect, form, cookies, setCookie, hmac, safeEqual, checkPassword, hashPassword, randomId, now, isEmail } from './lib.js';
+// Sign-in: LinkedIn only (OpenID Connect), Olivier 2026-12-30. The built-in owner (APP_PASSWORD) has its own unlinked page, /login/owner.
+import { esc, html, redirect, form, cookies, setCookie, hmac, safeEqual, randomId, now } from './lib.js';
 import { publicPage } from './ui.js';
 import { notifyNewUser } from './mail.js';
 
@@ -35,62 +35,55 @@ export function signOut(url) {
   return redirect('/', { 'set-cookie': setCookie(SESSION, '', { maxAge: 0, secure: secureFor(url) }) });
 }
 
-export async function newUser(env, { email = null, name = '', role = 'member', password = null, mustChange = 0, li = null, id = null }) {
+export async function newUser(env, { email = null, name = '', role = 'member', li = null, id = null }) {
   const u = {
     id: id || 'u' + randomId(10), email: email ? email.toLowerCase() : null, name, role,
-    pw_salt: null, pw_hash: null, sv: 1, must_change: mustChange, active: 1,
+    pw_salt: null, pw_hash: null, sv: 1, must_change: 0, active: 1,
     li_sub: li?.sub || null, li_picture: li?.picture || null,
     card_token: randomId(10), created_at: now(),
   };
-  if (password) { const h = await hashPassword(password); u.pw_salt = h.salt; u.pw_hash = h.hash; }
   await env.DB.prepare(`INSERT INTO users (id,email,name,role,pw_salt,pw_hash,sv,must_change,active,li_sub,li_picture,card_token,created_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(u.id, u.email, u.name, u.role, u.pw_salt, u.pw_hash, u.sv, u.must_change, u.active, u.li_sub, u.li_picture, u.card_token, u.created_at).run();
   return u;
 }
 
-function loginPage(env, url, msg = '') {
+export function loginPage(env, url) {
   const next = url.searchParams.get('next') || '';
   const li = env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET;
-  const err = msg || url.searchParams.get('e') || '';
+  const err = url.searchParams.get('e') || '';
   return html(publicPage({
     title: 'Sign in · QRNetworking',
     body: `<div class="wrap" style="max-width:440px;margin-top:40px"><div class="card stack">
-<div><h1>Sign in</h1><p class="sub">Scan badges, share your card and keep every contact from the event.</p></div>
+<div><h1>Sign in or register</h1><p class="sub">Use your LinkedIn account to see the badges you scanned, share your card and keep every contact.</p></div>
 ${err ? `<div class="err">${esc(err)}</div>` : ''}
-${li ? `<a class="btn li block" href="/auth/linkedin${next ? '?next=' + encodeURIComponent(next) : ''}">${LI_ICON} Sign in with LinkedIn</a><div class="muted small" style="text-align:center">or with your email</div>` : ''}
-<form method="post" action="/login">
-<input type="hidden" name="next" value="${esc(next)}">
-<div class="field"><label class="l" for="email">Email</label><input class="inp" id="email" name="email" type="email" autocomplete="username"></div>
-<div class="field"><label class="l" for="pw">Password</label><input class="inp" id="pw" name="password" type="password" autocomplete="current-password" required></div>
-<button class="btn block" type="submit">Sign in</button></form>
-<p class="muted small" style="margin:0">${env.OPEN_SIGNUP === '1' && li ? 'New here? Sign in with LinkedIn to create your account.' : 'No account yet? Your event organizer creates it for you.'}</p></div></div>`,
+${li ? `<a class="btn li block" href="/auth/linkedin${next ? '?next=' + encodeURIComponent(next) : ''}">${LI_ICON} Continue with LinkedIn</a>
+<p class="muted small" style="margin:0">New here? The same button creates your account. We never post on LinkedIn.</p>` : '<div class="err">LinkedIn sign-in is not configured yet.</div>'}
+<p class="small" style="margin:0"><a href="/scan">Just want to scan? Start without an account</a></p></div></div>`,
   }), err ? 401 : 200);
+}
+
+function ownerPage(msg = '') {
+  return html(publicPage({
+    title: 'Owner sign-in · QRNetworking', head: '<meta name="robots" content="noindex">',
+    body: `<div class="wrap" style="max-width:440px;margin-top:40px"><form class="card stack" method="post" action="/login/owner"><h1>Owner sign-in</h1>
+${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+<div class="field"><label class="l" for="pw">Password</label><input class="inp" id="pw" name="password" type="password" autocomplete="current-password" required></div>
+<button class="btn block" type="submit">Sign in</button></form></div>`,
+  }), msg ? 401 : 200);
 }
 
 export const LI_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>';
 
-const safeNext = n => (typeof n === 'string' && /^\/(?!\/)/.test(n) ? n : '/app');
+const safeNext = n => (typeof n === 'string' && /^\/(?![\/\\])[^\s\\]*$/.test(n) ? n : '/app');
 
-export async function handleLogin(req, env, url) {
-  if (req.method === 'GET') return loginPage(env, url);
-  const f = await form(req);
-  const email = String(f.email || '').toLowerCase().trim();
-  const pw = String(f.password || '');
-  let u = null;
-  if (!email) {
-    // Built-in owner: empty email + APP_PASSWORD (like the other Gershon.AI apps).
-    if (env.APP_PASSWORD && safeEqual(pw, env.APP_PASSWORD)) {
-      u = await env.DB.prepare("SELECT * FROM users WHERE id = 'owner'").first();
-      if (!u) u = await newUser(env, { id: 'owner', name: 'Owner', role: 'admin' });
-    }
-  } else if (isEmail(email)) {
-    const row = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
-    if (row && row.active && await checkPassword(pw, row.pw_salt, row.pw_hash)) u = row;
-  }
-  if (!u) return loginPage(env, url, 'Wrong email or password.');
+export async function ownerLogin(req, env, url) {
+  if (req.method !== 'POST') return ownerPage();
+  const pw = String((await form(req)).password || '');
+  if (!env.APP_PASSWORD || !safeEqual(pw, env.APP_PASSWORD)) return ownerPage('Wrong password.');
+  let u = await env.DB.prepare("SELECT * FROM users WHERE id = 'owner'").first();
+  if (!u) u = await newUser(env, { id: 'owner', name: 'Owner', role: 'admin' });
   await env.DB.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(now(), u.id).run();
-  const to = u.must_change ? '/app/profile?m=' + encodeURIComponent('Please choose your own password.') : safeNext(f.next);
-  return redirect(to, { 'set-cookie': await sessionCookie(env, u, url) });
+  return redirect('/app', { 'set-cookie': await sessionCookie(env, u, url) });
 }
 
 // ---------- LinkedIn (OpenID Connect: openid profile email) ----------
@@ -131,7 +124,7 @@ export async function linkedInCallback(req, env, url, fetchFn = fetch) {
   const li = await ir.json().catch(() => ({}));
   if (!ir.ok || !li.sub) return fail('Could not read your LinkedIn profile.');
 
-  const email = li.email && li.email_verified !== false ? String(li.email).toLowerCase() : null;
+  const email = li.email && String(li.email_verified) !== 'false' ? String(li.email).toLowerCase() : null;
   const name = li.name || [li.given_name, li.family_name].filter(Boolean).join(' ');
   const current = await sessionUser(req, env);
   let u = await env.DB.prepare('SELECT * FROM users WHERE li_sub = ?').bind(li.sub).first();

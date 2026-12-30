@@ -10,6 +10,10 @@ routes = [
   { pattern = "qrnetworking.com", custom_domain = true }
 ]
 
+# Scanner scripts, served from our own domain (no third-party CDN on the show floor)
+[assets]
+directory = "public"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "qrnetworking"
@@ -24,8 +28,8 @@ OPEN_SIGNUP = "1"
 NOTIFY_EMAIL = "report@gershonconsulting.com, oattia@gmail.com"
 
 # Secrets (Cloudflare dashboard -> Worker -> Settings -> Variables, never in this file):
-#   APP_PASSWORD            built-in owner sign-in (leave email empty) + session signing fallback
+#   APP_PASSWORD            built-in owner sign-in at /login/owner + session signing fallback
 #   SESSION_SECRET          optional, signs session cookies (defaults to APP_PASSWORD)
 #   LINKEDIN_CLIENT_SECRET  LinkedIn developer app "QRNetworking.com"
-#   RESEND_API_KEY          optional, emails temporary passwords to new users
+#   RESEND_API_KEY          optional, new-user alerts and invitations
 

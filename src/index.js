@@ -1,7 +1,7 @@
 // QRNetworking.com by Gershon.AI — Cloudflare Worker entry.
 import { html, redirect, json } from './lib.js';
-import { homePage, pricingPage, privacyPage, termsPage, cardPage, notFound, FAVICON } from './public.js';
-import { sessionUser, handleLogin, signOut, startLinkedIn, linkedInCallback, origin as originOf } from './auth.js';
+import { homePage, scanPublicPage, pricingPage, privacyPage, termsPage, cardPage, notFound, FAVICON } from './public.js';
+import { sessionUser, loginPage, ownerLogin, signOut, startLinkedIn, linkedInCallback, origin as originOf } from './auth.js';
 import { appRoutes, findCard, saveCardAsContact } from './app.js';
 import { vcard } from './cards.js';
 import { stripeWebhook } from './billing.js';
@@ -35,7 +35,11 @@ export async function handle(req, env, ctx) {
 
   if (p === '/stripe/webhook' && req.method === 'POST') return stripeWebhook(req, env);
 
-  if (p === '/login') return user && req.method === 'GET' ? redirect('/app') : handleLogin(req, env, url);
+  // The scanner is open to everyone; visitors register with LinkedIn to see what they scanned (Olivier 2026-12-30).
+  if (p === '/scan') return user ? redirect('/app/scan') : html(scanPublicPage((url.searchParams.get('event') || '').slice(0, 120)));
+
+  if (p === '/login') return user ? redirect('/app') : loginPage(env, url);
+  if (p === '/login/owner') return ownerLogin(req, env, url);
   if (p === '/logout') return signOut(url);
   if (p === '/auth/linkedin') return startLinkedIn(req, env, url);
   if (p === '/callback' || p === '/auth/linkedin/callback') return linkedInCallback(req, env, url);
@@ -65,7 +69,6 @@ export async function handle(req, env, ctx) {
 
   if (p === '/app' || p.startsWith('/app/')) {
     if (!user) return redirect('/login?next=' + encodeURIComponent(p + url.search));
-    if (user.must_change && p !== '/app/profile' && req.method === 'GET') return redirect('/app/profile?m=' + encodeURIComponent('Please choose your own password first.'));
     const r = await appRoutes(req, env, url, user, origin);
     return r || notFound(user);
   }

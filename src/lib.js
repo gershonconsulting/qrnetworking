@@ -73,10 +73,6 @@ export async function checkPassword(pw, salt, hash) {
   return safeEqual(h.hash, hash);
 }
 
-export function tempPassword() {
-  return randomId(4) + '-' + randomId(4) + '-' + randomId(4);
-}
-
 export function normUrl(u) {
   u = String(u || '').trim();
   if (!u) return '';
