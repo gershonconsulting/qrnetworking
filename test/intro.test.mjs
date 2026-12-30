@@ -28,7 +28,8 @@ function net({ ai = ['You both work in technology.'], aiStatus = 200, mailStatus
 }
 
 test('subject follows the requested format', () => {
-  assert.equal(introSubject({ name: 'Ada Lovelace', company: 'Engines' }, { name: 'Bo Chen', company: 'Initech' }, 'CES 2027'), 'Connection At CES 2027 - Ada Lovelace (Engines) - Bo Chen (Initech)');
+  assert.equal(introSubject({ name: 'Ada Lovelace', company: 'Engines' }, { name: 'Bo Chen', company: 'Initech' }, 'CES 2027'), 'Connection - Ada Lovelace (Engines) - Bo Chen (Initech)');
+  assert.equal(introSubject({ name: 'Ada' }, { name: 'Bo' }, 'Success Summit'), 'Connection At Success Summit - Ada - Bo');
   assert.ok(!introSubject({ name: 'A\r\nBcc: x@y.z' }, { name: 'B' }, '').includes('\n'));
 });
 
@@ -42,7 +43,7 @@ test('one shared email to both, with AI text, once per pair', async () => {
   const m = n.mails[0];
   assert.deepEqual(m.to, ['u1@a.test', 'bo@b.test']); assert.deepEqual(m.reply_to, m.to);
   assert.equal(m.from, 'QRNetworking <introductions@qrnetworking.com>');
-  assert.match(m.subject, /^Connection At CES 2027 - Ada Lovelace \(Engines\) - Bo Chen \(Initech\)$/);
+  assert.match(m.subject, /^Connection - Ada Lovelace \(Engines\) - Bo Chen \(Initech\)$/);
   assert.match(m.text, /You just met at CES 2027\. Let me introduce you to each other\./);
   assert.match(m.text, /linkedin\.com\/in\/ada/); assert.match(m.text, /Find on LinkedIn/); assert.match(m.text, /You both work in technology/);
   assert.ok(!m.html.includes('private note') && !n.ais[0].includes('private note') && !n.ais[0].includes('@') && !n.ais[0].includes('Lovelace'));

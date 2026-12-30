@@ -39,8 +39,10 @@ export function eventOf(env, k) {
 }
 
 const who = p => oneLine(p.name, 80) + (p.company ? ` (${oneLine(p.company, 80)})` : '');
+const isCes = event => /\bCES\b/i.test(event);
 export function introSubject(a, b, event) {
-  return `Connection${event ? ' At ' + event : ''} - ${who(a)} - ${who(b)}`;
+  // Olivier 2026-12-30: no CES in the subject (trademark). Other events stay.
+  return `Connection${event && !isCes(event) ? ' At ' + event : ''} - ${who(a)} - ${who(b)}`;
 }
 
 // ---------------- what they have in common (OpenAI) ----------------
@@ -78,7 +80,7 @@ export function introEmail({ a, b, event, common, stopUrl, inviteUrl = '' }) {
   const role = p => [p.title, p.company].map(x => oneLine(x)).filter(Boolean).join(', ');
   const why = `You receive this email because ${oneLine(a.name, 80)} scanned ${oneLine(b.name, 80)}'s badge with QRNetworking.com.${inviteUrl ? ' It includes an invitation to use our app.' : ''}`;
   const postal = POSTAL;
-  const notice = /\bCES\b/i.test(event) ? CES_NOTICE : '';
+  const notice = isCes(event) ? CES_NOTICE : '';
   const pitch = `${first(b)}, who will you meet next?`;
   const offer = `Scan their badge with your phone, like ${first(a)} did with yours. QRNetworking keeps the contact and can introduce you to each other by email.`;
   const small = `Nothing to install, and your first 20 contacts are free. Register with LinkedIn and ${first(a)} will already be in your contacts.`;
