@@ -3,6 +3,7 @@ import { esc, html, redirect, form, cookies, setCookie, hmac, safeEqual, randomI
 import { publicPage } from './ui.js';
 import { notifyNewUser } from './mail.js';
 import { joinedFromIntro } from './intro.js';
+import { markVisitor } from './visitors.js';
 
 const SESSION = 'qn_s';
 const DAYS = 30;
@@ -59,7 +60,8 @@ export function loginPage(env, url) {
 ${err ? `<div class="err">${esc(err)}</div>` : ''}
 ${li ? `<a class="btn li block" href="/auth/linkedin${next ? '?next=' + encodeURIComponent(next) : ''}">${LI_ICON} Continue with LinkedIn</a>
 <p class="muted small" style="margin:0">New here? The same button creates your account. We never post on LinkedIn.</p>` : '<div class="err">LinkedIn sign-in is not configured yet.</div>'}
-<p class="small" style="margin:0"><a href="/scan">Just want to scan? Start without an account</a></p></div></div>`,
+<p class="small" style="margin:0"><a href="/scan">Just want to scan? Start without an account</a></p>
+<p class="small muted" style="margin:0">By continuing you agree to the <a href="/terms">terms</a>, under Nevada law, and the <a href="/privacy">privacy policy</a>.</p></div></div>`,
   }), err ? 401 : 200);
 }
 
@@ -140,7 +142,7 @@ export async function linkedInCallback(req, env, url, fetchFn = fetch) {
     u = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
     if (u) await env.DB.prepare('UPDATE users SET li_sub = ?, li_picture = ? WHERE id = ?').bind(li.sub, li.picture || null, u.id).run();
   }
-  if (!u && env.OPEN_SIGNUP === '1') { u = await newUser(env, { email, name, li }); const viaIntro = await joinedFromIntro(req, env, u); await notifyNewUser(env, u, origin(env, url), viaIntro ? 'Introduction email, then Sign in with LinkedIn' : undefined); }
+  if (!u && env.OPEN_SIGNUP === '1') { u = await newUser(env, { email, name, li }); await markVisitor(req, env, 'joined'); const viaIntro = await joinedFromIntro(req, env, u); await notifyNewUser(env, u, origin(env, url), viaIntro ? 'Introduction email, then Sign in with LinkedIn' : undefined); }
   if (!u) return fail(`No QRNetworking account for ${email || 'this LinkedIn profile'} yet. Ask your event organizer to add you.`);
   if (!u.active) return fail('This account is deactivated.');
   if (li.picture && li.picture !== u.li_picture) await env.DB.prepare('UPDATE users SET li_picture = ? WHERE id = ?').bind(li.picture, u.id).run();

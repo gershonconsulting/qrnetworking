@@ -67,7 +67,7 @@
     var r = add(text, ev.value.trim(), typed);
     st.textContent = { added: 'Got it! Scan the next badge, or register to see who you scanned and your rank.', again: 'You already scanned this one.', full: 'You have ' + MAX + ' scans waiting. Register to save them.', blocked: 'This browser is blocking storage (private mode?). Register with LinkedIn first, then scan.', empty: 'Nothing was read. Try again.' }[r];
     st.className = r === 'added' ? 'gotit' : 'muted small';
-    if (r === 'added') { check(); if (navigator.vibrate) navigator.vibrate(80); }
+    if (r === 'added') { if (window.QRNHit) window.QRNHit(); check(); if (navigator.vibrate) navigator.vibrate(80); }
     count();
     if (r === 'added') $('reglink').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // keep the register button on screen
     return r;

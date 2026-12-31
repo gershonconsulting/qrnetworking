@@ -49,13 +49,19 @@ r = await anon('/app/claim', { method: 'POST', headers: { 'content-type': 'appli
 r = await anon('/login/owner', { method: 'POST', form: { password: 'wrong' } }); ok(r.status === 401, 'wrong owner password refused');
 r = await anon('/login/owner', { method: 'POST', form: { password: OWNER_PW }, headers: { origin: 'https://evil.example' } }); ok(r.status === 403, 'cross-site POST refused');
 
+console.log('visitors without an account');
+const visitor = agent(), hitJson = n => visitor('/hit', { method: 'POST', json: { n, path: '/scan', utm: 'e2e' }, headers: { 'user-agent': 'Mozilla/5.0 (iPhone) Version/18.1 Mobile Safari/604.1' } });
+r = await visitor('/scan'); ok(r.text.includes('/visit.js') && r.text.includes('under Nevada law'), 'scan page counts the visit and names Nevada law');
+r = await hitJson(0); ok(r.status === 200, 'visit recorded'); r = await hitJson(1); ok(r.status === 200, 'first scan recorded');
+r = await anon('/terms'); ok(r.text.includes('State of Nevada'), 'terms: Nevada law'); r = await anon('/privacy'); ok(r.text.includes('NRS 603A'), 'privacy: Nevada section');
+
 console.log('owner + admin');
 r = await owner('/login/owner', { method: 'POST', form: { password: OWNER_PW } }); ok(r.status === 303 && r.loc === '/app', 'owner signs in');
 r = await owner('/app'); ok(r.status === 200 && r.text.includes('My QR card'), 'owner home');
 const email = `m${Date.now()}@example.com`;
 r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Mia Member', email, title: 'Buyer', company: 'Acme', role: 'member' } });
 ok(r.status === 303 && r.loc.includes('LinkedIn'), 'admin creates user, who signs in with LinkedIn');
-r = await owner('/app/admin'); const memberId = idOf(r.text, email); ok(memberId && !r.text.includes('Reset password'), 'new user listed, no password actions');
+r = await owner('/app/admin'); ok(r.text.includes('Campaign: e2e') && r.text.includes('iPhone, Safari') && !r.text.includes('undefined'), 'Users page shows the visitor'); const memberId = idOf(r.text, email); ok(memberId && !r.text.includes('Reset password'), 'new user listed, no password actions');
 r = await owner('/app/admin/users', { method: 'POST', form: { name: 'Dup', email, role: 'member' } }); ok(r.status === 303 && r.loc.includes('already'), 'duplicate email refused');
 
 r = await owner('/app/events', { method: 'POST', form: { name: 'Test Expo 2027', starts_on: '2027-01-06', venue: 'Las Vegas', host_company: 'Northwind Inc.', host_first_name: 'Nora', host_last_name: 'North', host_website: 'www.northwind.test', host_linkedin: 'linkedin.com/company/northwind' } });

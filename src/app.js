@@ -8,6 +8,7 @@ import { sendEmail } from './mail.js';
 import { lookupOnScan, isTestBadge, lookupBox, lookupAction } from './lookup.js';
 import { liveEvent, introOnScan, introBox, introAction, introNotice, introStats } from './intro.js';
 import { paymentsLive, canSave, countSave, counts, usageLine, planPage, buy, participantGate, eventPlanPage, buyEventPlan, tierOf } from './billing.js';
+import { visitorStats } from './visitors.js';
 import { award, scoreOf, myRank, rankLine, rankBox, prizeBanner, standings, POINTS } from './rank.js';
 import { badgeHtml, badgesSheet, FORMATS, fmtOf, readLogo } from './badges.js';
 
@@ -78,6 +79,7 @@ function contactTable(rows) {
 // ---------------- scanner ----------------
 const WAITING_JS = `<script src="/scanner.js?v=${VERSION}" defer></script>`; // shows the "scans waiting" reminder
 export const SCANNER_JS = '<script src="/jsqr-1.4.0.js" defer></script>' + WAITING_JS;
+export const VISIT_JS = `<script src="/visit.js?v=${VERSION}" defer></script>`; // after scanner.js; public pages only
 // What a visitor without an account sees of their scans: how many, when and the badge ID number, never who. Filled in by scanner.js.
 export const guestScans = (next = '/app/claim') => `<div id="reg" style="display:none"><div style="text-align:center;margin-bottom:12px"><b id="n" style="font-size:34px">0</b> <span id="nword">badges scanned</span><div id="who" style="font-size:20px;font-weight:600;margin-top:2px">Who are they?</div></div>
 <a class="btn li block" id="reglink" href="/auth/linkedin?next=${encodeURIComponent(next)}">${LI_ICON} Register with LinkedIn to find out</a>
@@ -486,6 +488,7 @@ async function adminPage(env, user, url) {
   return appPage({
     title: 'Users', user, active: 'admin',
     body: `${flash(url)}<div class="head"><h1>Users</h1><p class="sub">Create accounts for attendees, staff and other organizers.</p></div>
+${await visitorStats(env)}
 ${await standings(env)}
 ${await introStats(env)}
 <div class="tablewrap" style="margin-bottom:20px"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Contacts</th><th>Last sign-in</th><th></th></tr></thead><tbody>${users.map(u => `<tr>

@@ -3,7 +3,7 @@ import { esc, html } from './lib.js';
 import { okPop, publicPage, page, avatar, LOGO, noticeHtml } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
 import { LI_ICON } from './auth.js';
-import { scannerBox, guestScans, SCANNER_JS } from './app.js';
+import { scannerBox, guestScans, SCANNER_JS, VISIT_JS } from './app.js';
 import { PACKS as INDIV } from './billing.js'; // individual plan, 2026-12-10
 
 const SCAN_ICON = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>';
@@ -43,16 +43,19 @@ ${step('06', 'Follow up and export', 'Notes, a ready follow-up email, and every 
     bodyClass: 'home',
     head: `<meta name="description" content="Event networking for any event: sign in with LinkedIn, create your event, upload participants, print QR badges, scan and connect.">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>${HOME_CSS}</style>`,
+<style>${HOME_CSS}</style>${user ? '' : VISIT_JS}`,
     body,
   });
 }
 
+// Olivier 2026-12-31: Nevada rules, and people agree to them by using the app.
+export const agreeLine = '<p class="small muted" style="text-align:center;margin:14px 0 0">By using QRNetworking you agree to the <a href="/terms">terms</a>, under Nevada law, and the <a href="/privacy">privacy policy</a>.</p>';
+
 // Public scanner: no account needed. The contacts themselves are shown only after registering with LinkedIn.
 export function scanPublicPage(event = '', prize = '', live = '') {
   return publicPage({
-    title: 'Scan a badge · QRNetworking', head: SCANNER_JS,
-    body: `<div class="wrap" style="max-width:600px;margin-top:16px"><div class="head"><h1>Scan a badge</h1><p class="sub">Scan as many badges as you like. Then register with LinkedIn to see who you scanned and your rank.</p></div>${prize}${scannerBox({ guest: true, event, live })}</div>`,
+    title: 'Scan a badge · QRNetworking', head: SCANNER_JS + VISIT_JS,
+    body: `<div class="wrap" style="max-width:600px;margin-top:16px"><div class="head"><h1>Scan a badge</h1><p class="sub">Scan as many badges as you like. Then register with LinkedIn to see who you scanned and your rank.</p></div>${prize}${scannerBox({ guest: true, event, live })}${agreeLine}</div>`,
   });
 }
 
@@ -170,11 +173,11 @@ body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#14182
 export function lockedCardPage(token, origin) {
   return publicPage({
     title: 'Badge scanned · QRNetworking',
-    head: '<meta name="robots" content="noindex">' + SCANNER_JS,
+    head: '<meta name="robots" content="noindex">' + SCANNER_JS + VISIT_JS,
     body: `<div class="wrap" style="max-width:460px;margin-top:24px"><div class="card stack" id="locked" data-raw="${esc(origin + '/c/' + token)}"><h1 style="text-align:center">Badge scanned</h1>${okPop()}
 ${guestScans('/c/' + token)}
 <noscript><a class="btn li block" href="/auth/linkedin?next=${encodeURIComponent('/c/' + token)}">Register with LinkedIn to see who it is</a></noscript>
-<a class="btn ghost block" href="/scan">Scan another badge</a></div></div>`,
+<a class="btn ghost block" href="/scan">Scan another badge</a></div>${agreeLine}</div>`,
   });
 }
 
@@ -208,23 +211,25 @@ export function privacyPage(user) {
     title: 'Privacy Policy · QRNetworking',
     user,
     body: `<div class="wrap" style="max-width:820px;margin-top:24px"><div class="card">
-<h1>Privacy Policy</h1><p class="sub">Effective December 30, 2026 · QRNetworking.com by Gershon.AI</p>
+<h1>Privacy Policy</h1><p class="sub">Effective December 31, 2026 · QRNetworking.com by Gershon.AI</p>
 ${s('1. Who we are', 'QRNetworking.com is an event networking service operated by Gershon Consulting ("Gershon.AI", "we"). Questions: <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>.')}
 ${s('2. Information we collect', `<ul>
 <li><b>Account data</b>: your name, email, job title, company, phone and LinkedIn profile URL, entered by you, taken from LinkedIn when you sign in with it, or entered by your event organizer.</li>
 <li><b>LinkedIn sign-in</b>: if you choose "Sign in with LinkedIn", LinkedIn shares your name, email address, profile picture and a member ID (OpenID Connect scopes <span class="mono">openid profile email</span>). We do not post on LinkedIn or read your connections.</li>
 <li><b>Events and participant lists</b>: the events an organizer creates (name, dates, venue) and the participants they add or upload from a file (name, title, company, email, phone, LinkedIn URL, category such as Attendee, Exhibitor, Sponsor or Staff) to print badges. The organizer is responsible for having the right to upload that list.</li>
-<li><b>Scanned contacts</b>: when you scan a badge or QR code, the decoded text and the contact details you save, the event where you met, plus your notes. We count the different badges you scan to give you points and a rank. If you scan before registering, the scans stay in your own browser and are sent to us only when you register.</li>
+<li><b>Scanned contacts</b>: when you scan a badge or QR code, the decoded text and the contact details you save, the event where you met, plus your notes. We count the different badges you scan to give you points and a rank. If you scan before registering, the scans stay in your own browser and are sent to us only when you register. Before that we receive only how many scans there are.</li>
+<li><b>Use without an account</b>: when you open the app without signing in, we save a random ID in a cookie on your device (for up to one year), your type of device and browser, language, time zone, approximate city and country (worked out from your internet connection), how you reached us (for example LinkedIn, an email campaign or an invitation), the times of your visits, the number of scans you made and whether you pressed Register. We do not store your internet address with it, and we do not link it to your name when you register. If you delete the cookie, a later visit gets a new ID.</li>
 <li><b>Details we look up</b>: an event badge often holds only a name and a company. When it is scanned, we may search business contact services and public search results for that person's work email address, LinkedIn profile link and job title, and add them to the scanner's contact. When we are not sure who the person is, the scanner is shown a few public profiles with the photo that Google shows for them, and chooses. We do not use face recognition, and we do not copy the photos: only their links are kept, until the choice is made or for up to 30 days. We keep search results for up to 30 days. If your details were found this way, you can ask us at <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a> where they came from and have them removed.</li>
 <li><b>Technical data</b>: a sign-in cookie and standard server logs (IP address, browser, time) kept by our hosting provider for security.</li></ul>`)}
-${s('3. How we use it', '<ul><li>To run your account and sign you in.</li><li>To print badges and show a contact card when a badge is scanned.</li><li>To keep your list of scanned contacts and let you export it (CSV, vCard).</li><li>To send account emails such as an invitation.</li><li>To introduce people who met: when someone scans your badge, we may send one email to both of you with your names, titles, companies, LinkedIn links and a short note on what you have in common, written by AI from your job titles and companies. The email also invites the person scanned to use QRNetworking, and we record whether that invitation was opened and led to an account. You can <a href="/introductions/stop">stop introductions</a> at any time.</li></ul>We do not sell personal data and we do not use it for advertising.')}
+${s('3. How we use it', '<ul><li>To run your account and sign you in.</li><li>To know when someone new uses the app, and to count how many visitors scan and register.</li><li>To print badges and show a contact card when a badge is scanned.</li><li>To keep your list of scanned contacts and let you export it (CSV, vCard).</li><li>To send account emails such as an invitation.</li><li>To introduce people who met: when someone scans your badge, we may send one email to both of you with your names, titles, companies, LinkedIn links and a short note on what you have in common, written by AI from your job titles and companies. The email also invites the person scanned to use QRNetworking, and we record whether that invitation was opened and led to an account. You can <a href="/introductions/stop">stop introductions</a> at any time.</li></ul>We do not sell personal data and we do not use it for advertising. We do not let advertising networks or other third parties follow what you do on this site over time and across other sites. Google Fonts receives your internet address when it sends the typeface to your browser.')}
 ${s('4. Who can see what', 'Your scanned contacts and notes are visible only to you. Your rank is shown to you without the names of other users, and other users do not see yours. A badge card page shows the name, title, company, picture and LinkedIn link of that badge holder to people who scan it and are registered; email and phone are only shared through the "Save to phone contacts" file, and an introduction email may show both email addresses to the two people introduced. Each organizer sees and edits only the events they created and their participants. Gershon.AI administrators can access all accounts and events to run and support the service.')}
 ${s('5. Service providers', '<ul><li>Cloudflare (hosting, database, security)</li><li>LinkedIn (sign-in)</li><li>Resend (account and introduction emails)</li><li>OpenAI (writes the "in common" note; receives job titles, companies and the event name, not names or contact details)</li><li>Apollo, Snov.io, Serper and MillionVerifier (find and check the work email and LinkedIn link of a scanned person; they receive the name, company and email address being checked)</li><li>Google Fonts (typeface)</li></ul>Camera images used to scan badges are processed in your browser and never uploaded.')}
-${s('6. Retention', 'We keep your data while your account is active. Deleting a contact removes it immediately. When an organizer deletes a user or an event, the related data is deleted. Server logs are kept for up to 30 days.')}
+${s('6. Retention', 'We keep your data while your account is active. Deleting a contact removes it immediately. When an organizer deletes a user or an event, the related data is deleted. Server logs are kept for up to 30 days. Data on use without an account is deleted one year after the last visit.')}
 ${s('7. Your rights', 'You can view, correct, export and delete your data in the app, or ask us at <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>. Depending on where you live (for example under GDPR or CCPA) you may also object to processing or complain to your data protection authority. We respond within 30 days.')}
-${s('8. Security', 'All traffic uses HTTPS. We never see or store your LinkedIn password. Sign-in cookies are HTTP-only and signed.')}
-${s('9. Children', 'QRNetworking is for professionals and is not directed to children under 16.')}
-${s('10. Changes', 'We will post any change on this page and update the effective date.')}
+${s('8. Nevada law', 'This policy and your use of QRNetworking are governed by the laws of the State of Nevada, USA, wherever you come from. By using QRNetworking you agree to this. It does not take away rights that the law of your country gives you and that cannot be waived. We do not sell covered information as Nevada law defines it (NRS 603A). You can still tell us not to sell yours, now or in the future: write to our designated address, <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>. We answer within 60 days.')}
+${s('9. Security', 'All traffic uses HTTPS. We never see or store your LinkedIn password. Sign-in cookies are HTTP-only and signed.')}
+${s('10. Children', 'QRNetworking is for professionals and is not directed to children under 16.')}
+${s('11. Changes', 'We will post any change on this page and update the effective date.')}
 </div></div>`,
   });
 }
@@ -234,8 +239,9 @@ export function termsPage(user) {
     title: 'Terms · QRNetworking',
     user,
     body: `<div class="wrap" style="max-width:820px;margin-top:24px"><div class="card stack">
-<h1>Terms of use</h1><p class="sub">Effective December 9, 2026</p>
+<h1>Terms of use</h1><p class="sub">Effective December 31, 2026</p>
 <p class="muted" style="line-height:1.65">QRNetworking.com is provided by Gershon Consulting (Gershon.AI) to event organizers and their attendees. Use it to exchange professional contact details with people you meet. Do not upload data you are not allowed to share, and do not use contacts you scan for spam. Organizers are responsible for having a lawful basis to add attendees. The service is provided as is; we may suspend accounts that misuse it. Contact: <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>.</p>
+<p class="muted" style="line-height:1.65"><b>Nevada law.</b> By using QRNetworking, with or without an account and wherever you come from, you agree to these terms. They are governed by the laws of the State of Nevada, USA, and the courts of Nevada decide any dispute. This does not take away rights that the law of your country gives you and that cannot be waived. The prize has its own <a href="/prize">rules</a>.</p>
 </div></div>`,
   });
 }

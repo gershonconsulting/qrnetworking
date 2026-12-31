@@ -8,6 +8,7 @@ import { stripeWebhook } from './billing.js';
 import { liveEvent, runIntros, stopPage, openInvite } from './intro.js';
 import { award, scoreOf, contestOn, prizeBanner, prizePage } from './rank.js';
 import { runLookups } from './lookup.js';
+import { hit, markVisitor, runVisitorAlerts } from './visitors.js';
 import { VERSION } from './ui.js';
 
 const DEMO = { card_token: 'demo', name: 'Alex Morgan', title: 'VP Partnerships', company: 'Northwind', linkedin_url: '', event_name: 'Sample badge' };
@@ -43,10 +44,12 @@ export async function handle(req, env, ctx) {
   // The scanner is open to everyone; visitors register with LinkedIn to see what they scanned (Olivier 2026-12-30).
   if (p === '/scan') return user ? redirect('/app/scan') : html(scanPublicPage((url.searchParams.get('event') || '').slice(0, 120), prizeBanner(env), liveEvent(env)));
 
+  if (p === '/hit' && req.method === 'POST') return hit(req, env, url, user);
+
   if (p === '/login') return user ? redirect('/app') : loginPage(env, url);
   if (p === '/login/owner') return ownerLogin(req, env, url);
   if (p === '/logout') return signOut(url);
-  if (p === '/auth/linkedin') return startLinkedIn(req, env, url);
+  if (p === '/auth/linkedin') { if (!user) await markVisitor(req, env, 'pressed'); return startLinkedIn(req, env, url); }
   if (p === '/callback' || p === '/auth/linkedin/callback') return linkedInCallback(req, env, url);
 
   // Card pages opened by scanning a badge
@@ -88,6 +91,7 @@ export async function handle(req, env, ctx) {
 
 export default {
   async scheduled(event, env, ctx) {
+    await runVisitorAlerts(env).catch(e => console.error('visitors', e.message)); // first scan by someone without an account
     await runLookups(env).catch(e => console.error('lookup', e.message)); // finds email + LinkedIn, only with its keys set
     await runIntros(env); // introduction emails, every minute (does nothing while INTRO_EMAILS is off)
   },
