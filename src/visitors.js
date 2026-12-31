@@ -16,7 +16,8 @@ export function deviceOf(ua) {
   ua = String(ua || '');
   const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet')
     : /Windows/.test(ua) ? 'Windows computer' : /CrOS/.test(ua) ? 'Chromebook' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux computer' : 'Unknown device';
-  const br = /LinkedInApp/.test(ua) ? 'LinkedIn app' : /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /OPR|OPiOS/.test(ua) ? 'Opera'
+  // Pages opened inside another app: LinkedIn is usually not signed in there.
+  const br = /LinkedInApp/.test(ua) ? 'LinkedIn app' : /\bGSA\//.test(ua) ? 'Google app' : /FBAN|FBAV/.test(ua) ? 'Facebook app' : /Instagram/.test(ua) ? 'Instagram app' : /; wv\)/.test(ua) ? 'inside another app' : /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /OPR|OPiOS/.test(ua) ? 'Opera'
     : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
   return br ? `${os}, ${br}` : os;
 }
@@ -54,8 +55,9 @@ export async function hit(req, env, url, user) {
 }
 
 // Never throws: sign-in must go through.
-export async function markVisitor(req, env, what) {
+export async function markVisitor(req, env, what, note = '') {
   const id = idOf(req), col = what === 'joined' ? 'joined_at' : 'pressed_at';
+  if (id && what === 'failed') { await env.DB.prepare('UPDATE visitors SET login_note = ? WHERE id = ?').bind(clip(note, 120), id).run().catch(e => console.error('visitor', e.message)); return; }
   if (id) await env.DB.prepare(`UPDATE visitors SET ${col} = ? WHERE id = ? AND ${col} = ''`).bind(now(), id).run().catch(e => console.error('visitor', e.message));
 }
 
@@ -102,9 +104,9 @@ export async function runVisitorAlerts(env) {
 export async function visitorStats(env) {
   const count = since => env.DB.prepare('SELECT SUM(created_at > ?1) AS v, SUM(first_scan_at > ?1) AS s, SUM(pressed_at > ?1) AS p, SUM(joined_at > ?1) AS j FROM visitors').bind(since).first();
   const all = await count(''), day = await count(ago(24 * HOUR));
-  const rows = (await env.DB.prepare("SELECT * FROM visitors WHERE first_scan_at != '' ORDER BY first_scan_at DESC LIMIT 20").all()).results;
+  const rows = (await env.DB.prepare("SELECT * FROM visitors WHERE first_scan_at != '' OR pressed_at != '' ORDER BY MAX(first_scan_at, pressed_at) DESC LIMIT 20").all()).results;
   const tile = (label, k) => `<div class="card stat"><span class="muted small">${label}</span><b>${all[k] || 0}</b><span class="small muted">${day[k] || 0} in the last 24 hours</span></div>`;
   return `<h2 style="margin:0 0 12px">Visitors</h2><div class="tiles">${tile('Opened the app', 'v')}${tile('Scanned a badge', 's')}${tile('Pressed Register', 'p')}${tile('Registered', 'j')}</div>
 <p class="small muted" style="margin:-8px 0 16px">People without an account, counted since December 31, 2026. The same person on two devices counts twice.</p>
-${rows.length ? `<div class="tablewrap" style="margin-bottom:24px"><table><thead><tr><th>First scan (Las Vegas time)</th><th>Device</th><th>Place</th><th>Came from</th><th>Scans</th><th>Registered</th></tr></thead><tbody>${rows.map(v => `<tr><td class="small">${esc(localTime(v.first_scan_at))}</td><td>${esc(v.device)}</td><td>${esc(v.place)}</td><td>${esc(v.source)}</td><td class="mono">${v.scans}</td><td>${v.joined_at ? '<span class="pill green">Yes</span>' : v.pressed_at ? '<span class="pill">Pressed Register</span>' : '<span class="muted small">Not yet</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+${rows.length ? `<div class="tablewrap" style="margin-bottom:24px"><table><thead><tr><th>First scan (Las Vegas time)</th><th>Device</th><th>Place</th><th>Came from</th><th>Scans</th><th>Registered</th></tr></thead><tbody>${rows.map(v => `<tr><td class="small">${v.first_scan_at ? esc(localTime(v.first_scan_at)) : 'No scan'}</td><td>${esc(v.device)}</td><td>${esc(v.place)}</td><td>${esc(v.source)}</td><td class="mono">${v.scans}</td><td>${v.joined_at ? '<span class="pill green">Yes</span>' : v.pressed_at ? `<span class="pill">Pressed Register</span><div class="small muted">${esc(v.login_note || 'Did not come back from LinkedIn')}</div>` : '<span class="muted small">Not yet</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }

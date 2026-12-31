@@ -51,3 +51,23 @@ test('never redirects to another site after sign-in', async () => {
     assert.equal(r.headers.get('location'), '/app');
   }
 });
+const start = async (env, cookie = '', next = '/app/claim') => { const u = new URL('https://www.qrnetworking.com/auth/linkedin?next=' + encodeURIComponent(next)); const r = await startLinkedIn(new Request(u, { headers: { cookie } }), env, u); return { cookie: r.headers.get('set-cookie').split(';')[0], state: new URL(r.headers.get('location')).searchParams.get('state') }; };
+const back = (env, q, cookie, f) => { const u = new URL('https://www.qrnetworking.com/callback?' + q); return linkedInCallback(new Request(u, { headers: { cookie } }), env, u, f); };
+test('tapping Register twice: the first LinkedIn page still works', async () => {
+  const env = makeEnv(), a = await start(env), b = await start(env, a.cookie);
+  assert.equal(a.state, b.state);
+  const r = await back(env, 'code=c&state=' + a.state, b.cookie, async u => u.includes('accessToken') ? Response.json({ access_token: 't' }) : Response.json({ sub: 's9', name: 'N' }));
+  assert.equal(r.headers.get('location'), '/app/claim');
+  assert.notEqual((await start(env, a.cookie, '/app')).state, a.state);
+});
+test('an unfinished sign-in keeps the way back and notes the reason', async () => {
+  const env = makeEnv(), id = 'abcdefgh12345678', s = await start(env), ck = s.cookie + '; qn_v=' + id;
+  await env.DB.prepare("INSERT INTO visitors (id,created_at,last_seen) VALUES (?,'t','t')").bind(id).run();
+  const note = async () => (await env.DB.prepare('SELECT login_note FROM visitors').first()).login_note;
+  let r = await back(env, 'error=user_cancelled_login&state=' + s.state, ck); assert.match(r.headers.get('location'), /cancelled.*&next=%2Fapp%2Fclaim$/); assert.equal(await note(), 'Cancelled on LinkedIn');
+  await back(env, 'error=unauthorized_scope_error&state=' + s.state, ck); assert.equal(await note(), 'LinkedIn error: unauthorized_scope_error');
+  await back(env, 'code=c&state=' + s.state, 'qn_v=' + id); assert.equal(await note(), 'Came back too late or in another browser');
+  r = await back(env, 'code=c&state=' + s.state, ck, async () => { throw new Error('down'); }); assert.match(r.headers.get('location'), /^\/login\?e=/); assert.match(await note(), /refused the sign-in \(502/);
+  r = await back(env, 'code=c&state=wrong.sig', ck); assert.match(r.headers.get('location'), /expired/);
+  assert.equal((await users(env)).length, 0);
+});

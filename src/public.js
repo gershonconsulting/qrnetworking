@@ -2,7 +2,7 @@
 import { esc, html } from './lib.js';
 import { okPop, publicPage, page, avatar, LOGO, noticeHtml } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
-import { LI_ICON } from './auth.js';
+import { LI_ICON, LI_HELP } from './auth.js';
 import { scannerBox, guestScans, SCANNER_JS, VISIT_JS } from './app.js';
 import { PACKS as INDIV } from './billing.js'; // individual plan, 2026-12-10
 
@@ -14,7 +14,7 @@ export function homePage(user, origin) {
   const step = (n, t, d, tag) => `<div class="gc"><span class="gn">${n}</span><h3>${t}</h3><p>${d}</p><span class="gt">${tag}</span></div>`;
   const cta = user
     ? '<a class="gb2" href="/app/contacts">My contacts →</a>'
-    : `<a class="gb2" href="/auth/linkedin?next=%2Fapp%2Fclaim">${LI_ICON} Register with LinkedIn</a>`;
+    : `<a class="gb2" href="/auth/linkedin?next=%2Fapp%2Fclaim">${LI_ICON} Register with LinkedIn</a><p class="ghelp">${LI_HELP}</p>`;
   const body = `<div class="gh first">
 <svg class="net" viewBox="0 0 1400 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#ffffff" stroke-opacity=".14" fill="none"><path d="M120 170L560 300 780 190 1090 320 1330 210"/><path d="M560 300L700 470 1090 320"/><path d="M780 190L930 90 1330 210"/><path d="M120 170L330 60 780 190"/></g><g fill="#FE4A2E"><circle cx="120" cy="170" r="4"/><circle cx="560" cy="300" r="5"/><circle cx="780" cy="190" r="4"/><circle cx="1090" cy="320" r="6"/><circle cx="1330" cy="210" r="4"/><circle cx="700" cy="470" r="4"/><circle cx="930" cy="90" r="5"/><circle cx="330" cy="60" r="3"/></g></svg>
 <nav class="gnav"><a class="gbrand" href="/">${big}<span><b>QRNetworking</b><i>.com</i><small>by Gershon.AI</small></span></a>
@@ -162,7 +162,7 @@ body.home{background:#F7F6F1;font-family:Inter,system-ui,sans-serif;color:#14182
 .gb svg,.gb .li{width:18px;height:18px}
 .gh.first{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;padding-bottom:0}.gh.first .gnav{width:100%;box-sizing:border-box}
 .gcenter{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:8px 24px 36px}
-.gcenter h1{font-size:54px}.gcenter p{margin:0;font-size:17px;color:#D9DCE6}.gcenter .gb2{gap:10px}.gcenter .gb2 svg{width:18px;height:18px}.gb2.sm{height:40px;padding:0 18px;font-size:14px}
+.gcenter h1{font-size:54px}.gcenter p{margin:0;font-size:17px;color:#D9DCE6}.gcenter .ghelp{font-size:14px;max-width:340px;margin-top:-10px;color:#B9BFCD}.gcenter .gb2{gap:10px}.gcenter .gb2 svg{width:18px;height:18px}.gb2.sm{height:40px;padding:0 18px;font-size:14px}
 .gscan{box-sizing:border-box;width:min(76vw,44svh,340px);aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#FE1B04;color:#fff!important;font-size:clamp(24px,8.4vw,38px);font-weight:700;line-height:1.08;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 0 0 12px rgba(254,27,4,.2),0 22px 70px rgba(254,27,4,.5);margin:12px 0}
 .gscan svg{width:30%;height:auto}.gscan:hover{background:#E31803}.gscan:active{transform:scale(.98)}.gscan:focus-visible{outline:4px solid #fff;outline-offset:6px}
 @media (max-width:374px){.gnav{gap:8px;padding-left:14px;padding-right:14px}.gbrand i{display:none}}

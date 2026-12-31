@@ -1,6 +1,6 @@
 // Sign-in: LinkedIn only (OpenID Connect), Olivier 2026-12-30. The built-in owner (APP_PASSWORD) has its own unlinked page, /login/owner.
 import { esc, html, redirect, form, cookies, setCookie, hmac, safeEqual, randomId, now } from './lib.js';
-import { publicPage } from './ui.js';
+import { publicPage, VERSION } from './ui.js';
 import { notifyNewUser } from './mail.js';
 import { joinedFromIntro } from './intro.js';
 import { markVisitor } from './visitors.js';
@@ -49,16 +49,20 @@ export async function newUser(env, { email = null, name = '', role = 'member', l
   return u;
 }
 
+// What to expect, next to every register button (Olivier 2026-12-31: LinkedIn only, and people are on their phones).
+export const LI_HELP = "LinkedIn's website opens. If you are not signed in there, enter your LinkedIn password once. After that you stay signed in here for 30 days.";
+
 export function loginPage(env, url) {
   const next = url.searchParams.get('next') || '';
   const li = env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET;
   const err = url.searchParams.get('e') || '';
   return html(publicPage({
-    title: 'Sign in · QRNetworking',
+    title: 'Sign in · QRNetworking', head: `<script src="/inapp.js?v=${VERSION}" defer></script>`,
     body: `<div class="wrap" style="max-width:440px;margin-top:40px"><div class="card stack">
 <div><h1>Sign in or register</h1><p class="sub">Use your LinkedIn account to see the badges you scanned, share your card and keep every contact.</p></div>
 ${err ? `<div class="err">${esc(err)}</div>` : ''}
 ${li ? `<a class="btn li block" href="/auth/linkedin${next ? '?next=' + encodeURIComponent(next) : ''}">${LI_ICON} Continue with LinkedIn</a>
+<p class="small" style="margin:10px 0">${LI_HELP}</p>
 <p class="muted small" style="margin:0">New here? The same button creates your account. We never post on LinkedIn.</p>` : '<div class="err">LinkedIn sign-in is not configured yet.</div>'}
 <p class="small" style="margin:0"><a href="/scan">Just want to scan? Start without an account</a></p>
 <p class="small muted" style="margin:0">By continuing you agree to the <a href="/terms">terms</a>, under Nevada law, and the <a href="/privacy">privacy policy</a>.</p></div></div>`,
@@ -97,35 +101,40 @@ const STATE = 'qn_li';
 
 export async function startLinkedIn(req, env, url) {
   if (!env.LINKEDIN_CLIENT_ID || !env.LINKEDIN_CLIENT_SECRET) return redirect('/login?e=' + encodeURIComponent('LinkedIn sign-in is not configured yet.'));
-  const nonce = randomId(16);
   const next = safeNext(url.searchParams.get('next'));
+  // A second tap (or a second tab) keeps the first one valid: same code while the cookie lives.
+  const [was, wasNext] = (cookies(req)[STATE] || '').split('|');
+  const nonce = /^[a-z0-9]{16}$/.test(was || '') && wasNext === next ? was : randomId(16);
   const body = `${nonce}|${next}`;
   const state = `${nonce}.${(await hmac(secretOf(env), body)).slice(0, 32)}`;
   const q = new URLSearchParams({
     response_type: 'code', client_id: env.LINKEDIN_CLIENT_ID,
     redirect_uri: liBase(env, url) + '/callback', state, scope: 'openid profile email',
   });
-  return redirect(`${LI_AUTH}?${q}`, { 'set-cookie': setCookie(STATE, body, { maxAge: 600, secure: secureFor(url) }) }, 302);
+  return redirect(`${LI_AUTH}?${q}`, { 'set-cookie': setCookie(STATE, body, { maxAge: 3600, secure: secureFor(url) }) }, 302);
 }
 
 export async function linkedInCallback(req, env, url, fetchFn = fetch) {
-  const fail = m => redirect('/login?e=' + encodeURIComponent(m), { 'set-cookie': setCookie(STATE, '', { maxAge: 0, secure: secureFor(url) }) });
-  if (url.searchParams.get('error')) return fail('LinkedIn sign-in was cancelled.');
-  const code = url.searchParams.get('code'), state = url.searchParams.get('state') || '';
   const saved = cookies(req)[STATE] || '';
-  const [nonce, sig] = state.split('.');
   const [sNonce, next] = saved.split('|');
-  if (!code || !nonce || nonce !== sNonce || !sig || !safeEqual(sig, (await hmac(secretOf(env), saved)).slice(0, 32))) return fail('LinkedIn sign-in expired. Please try again.');
+  // Back to the sign-in page with the reason; the page to open afterwards is kept, so scans are still claimed.
+  const fail = async (m, note = m) => { await markVisitor(req, env, 'failed', note); return redirect('/login?e=' + encodeURIComponent(m) + (next ? '&next=' + encodeURIComponent(safeNext(next)) : ''), { 'set-cookie': setCookie(STATE, '', { maxAge: 0, secure: secureFor(url) }) }); };
+  const err = url.searchParams.get('error');
+  if (err) return /cancel/i.test(err) ? fail('LinkedIn sign-in was cancelled.', 'Cancelled on LinkedIn') : fail('LinkedIn reported a problem. Please try again.', 'LinkedIn error: ' + err);
+  const code = url.searchParams.get('code'), state = url.searchParams.get('state') || '';
+  const [nonce, sig] = state.split('.');
+  if (!code || !nonce || nonce !== sNonce || !sig || !safeEqual(sig, (await hmac(secretOf(env), saved)).slice(0, 32))) return fail('LinkedIn sign-in expired. Please try again.', saved ? 'Came back with an old sign-in' : 'Came back too late or in another browser');
 
+  const off = () => new Response('{}', { status: 502 });
   const tr = await fetchFn(LI_TOKEN, {
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: liBase(env, url) + '/callback', client_id: env.LINKEDIN_CLIENT_ID, client_secret: env.LINKEDIN_CLIENT_SECRET }),
-  });
+  }).catch(off);
   const tok = await tr.json().catch(() => ({}));
-  if (!tr.ok || !tok.access_token) return fail('LinkedIn did not accept the sign-in. Please try again.');
-  const ir = await fetchFn(LI_USERINFO, { headers: { authorization: `Bearer ${tok.access_token}` } });
+  if (!tr.ok || !tok.access_token) return fail('LinkedIn did not accept the sign-in. Please try again.', `LinkedIn refused the sign-in (${tr.status} ${tok.error || ''})`);
+  const ir = await fetchFn(LI_USERINFO, { headers: { authorization: `Bearer ${tok.access_token}` } }).catch(off);
   const li = await ir.json().catch(() => ({}));
-  if (!ir.ok || !li.sub) return fail('Could not read your LinkedIn profile.');
+  if (!ir.ok || !li.sub) return fail('Could not read your LinkedIn profile. Please try again.', `Profile not readable (${ir.status})`);
 
   const email = li.email && String(li.email_verified) !== 'false' ? String(li.email).toLowerCase() : null;
   const name = li.name || [li.given_name, li.family_name].filter(Boolean).join(' ');
@@ -143,7 +152,7 @@ export async function linkedInCallback(req, env, url, fetchFn = fetch) {
     if (u) await env.DB.prepare('UPDATE users SET li_sub = ?, li_picture = ? WHERE id = ?').bind(li.sub, li.picture || null, u.id).run();
   }
   if (!u && env.OPEN_SIGNUP === '1') { u = await newUser(env, { email, name, li }); await markVisitor(req, env, 'joined'); const viaIntro = await joinedFromIntro(req, env, u); await notifyNewUser(env, u, origin(env, url), viaIntro ? 'Introduction email, then Sign in with LinkedIn' : undefined); }
-  if (!u) return fail(`No QRNetworking account for ${email || 'this LinkedIn profile'} yet. Ask your event organizer to add you.`);
+  if (!u) return fail(`No QRNetworking account for ${email || 'this LinkedIn profile'} yet. Ask your event organizer to add you.`, 'No account, sign-up closed');
   if (!u.active) return fail('This account is deactivated.');
   if (li.picture && li.picture !== u.li_picture) await env.DB.prepare('UPDATE users SET li_picture = ? WHERE id = ?').bind(li.picture, u.id).run();
   await env.DB.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(now(), u.id).run();

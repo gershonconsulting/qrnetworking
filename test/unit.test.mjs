@@ -104,3 +104,10 @@ test('LinkedIn profile links: app on phones, website as backup', () => {
   assert.equal(f('https://www.linkedin.com/in/jane', 'Mozilla/5.0 (Windows NT 10.0) Chrome/143.0.0.0'), null);
   for (const u of ['https://www.linkedin.com/search/results/people/?keywords=x', 'https://evil.example/linkedin.com/in/jane', 'https://evil-linkedin.com/in/jane']) assert.equal(f(u, android), null);
 });
+test('page open inside another app: offer the real browser', () => {
+  const w = {}, d = { readyState: 'loading', addEventListener() {} }; new Function('window', 'document', readFileSync(new URL('../public/inapp.js', import.meta.url), 'utf8'))(w, d);
+  const f = w.QRNInApp, u = 'https://www.qrnetworking.com/scan?a=1#x';
+  assert.equal(f('Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) Chrome/143.0 Mobile Safari/537.36 GSA/16.1', u).href, 'intent://www.qrnetworking.com/scan?a=1#Intent;scheme=https;package=com.android.chrome;end');
+  assert.equal(f('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Mobile/15E148 Instagram 300', u).copy, 'https://www.qrnetworking.com/scan?a=1');
+  assert.equal(f('Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0 Mobile Safari/537.36', u), null);
+});

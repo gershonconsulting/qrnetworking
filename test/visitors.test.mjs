@@ -23,6 +23,7 @@ function setup() {
 test('device, place and source are readable', () => {
   assert.equal(deviceOf(IPHONE), 'iPhone, Safari');
   assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/130.0 Mobile Safari/537.36'), 'Android phone, Chrome');
+  assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) Chrome/143.0 Mobile Safari/537.36 GSA/16.1'), 'Android phone, Google app');
   assert.equal(placeOf({ city: 'Singapore', region: 'Singapore', country: 'SG' }), 'Singapore, Singapore');
   assert.equal(placeOf(undefined), '');
   const h = 'www.qrnetworking.com';

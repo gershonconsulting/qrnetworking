@@ -2,7 +2,7 @@
 import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, normLinkedIn, normUrl, isEmail, slugify } from './lib.js';
 import { appPage, avatar, flash, okPop, modeSwitch, VERSION } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
-import { newUser, LI_ICON } from './auth.js';
+import { newUser, LI_ICON, LI_HELP } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
 import { sendEmail } from './mail.js';
 import { lookupOnScan, isTestBadge, lookupBox, lookupAction } from './lookup.js';
@@ -79,11 +79,11 @@ function contactTable(rows) {
 // ---------------- scanner ----------------
 const WAITING_JS = `<script src="/scanner.js?v=${VERSION}" defer></script>`; // shows the "scans waiting" reminder
 export const SCANNER_JS = '<script src="/jsqr-1.4.0.js" defer></script>' + WAITING_JS;
-export const VISIT_JS = `<script src="/visit.js?v=${VERSION}" defer></script>`; // after scanner.js; public pages only
+export const VISIT_JS = `<script src="/inapp.js?v=${VERSION}" defer></script><script src="/visit.js?v=${VERSION}" defer></script>`; // after scanner.js; public pages only
 // What a visitor without an account sees of their scans: how many, when and the badge ID number, never who. Filled in by scanner.js.
 export const guestScans = (next = '/app/claim') => `<div id="reg" style="display:none"><div style="text-align:center;margin-bottom:12px"><b id="n" style="font-size:34px">0</b> <span id="nword">badges scanned</span><div id="who" style="font-size:20px;font-weight:600;margin-top:2px">Who are they?</div></div>
 <a class="btn li block" id="reglink" href="/auth/linkedin?next=${encodeURIComponent(next)}">${LI_ICON} Register with LinkedIn to find out</a>
-<div class="small muted" style="text-align:center;margin-top:8px">Names and companies appear as soon as you register. Until then, your scans stay on this phone.</div>
+<div class="small muted" style="text-align:center;margin-top:8px">Names and companies appear as soon as you register. Until then, your scans stay on this phone.<br>${LI_HELP}</div>
 <ul id="times" class="times"></ul></div>`;
 // Shared by /app/scan and the public /scan (guest: scans are kept on the phone until the visitor registers).
 export function scannerBox({ guest = false, event = '', choices = [], live = '' } = {}) {
