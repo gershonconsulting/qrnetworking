@@ -1,6 +1,6 @@
 // Public pages: homepage, privacy, terms, and the card page a badge QR opens.
 import { esc, html } from './lib.js';
-import { publicPage, page, avatar, LOGO, noticeHtml } from './ui.js';
+import { okPop, publicPage, page, avatar, LOGO, noticeHtml } from './ui.js';
 import { qrSvg, linkedInSearchUrl } from './cards.js';
 import { LI_ICON } from './auth.js';
 import { scannerBox, guestScans, SCANNER_JS } from './app.js';
@@ -171,7 +171,7 @@ export function lockedCardPage(token, origin) {
   return publicPage({
     title: 'Badge scanned · QRNetworking',
     head: '<meta name="robots" content="noindex">' + SCANNER_JS,
-    body: `<div class="wrap" style="max-width:460px;margin-top:24px"><div class="card stack" id="locked" data-raw="${esc(origin + '/c/' + token)}"><h1 style="text-align:center">Badge scanned</h1>
+    body: `<div class="wrap" style="max-width:460px;margin-top:24px"><div class="card stack" id="locked" data-raw="${esc(origin + '/c/' + token)}"><h1 style="text-align:center">Badge scanned</h1>${okPop()}
 ${guestScans('/c/' + token)}
 <noscript><a class="btn li block" href="/auth/linkedin?next=${encodeURIComponent('/c/' + token)}">Register with LinkedIn to see who it is</a></noscript>
 <a class="btn ghost block" href="/scan">Scan another badge</a></div></div>`,

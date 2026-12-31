@@ -1,6 +1,6 @@
 // Signed-in app: home, scanner, contacts, my card, events & badges (any signed-in organizer, own events), users (admin).
 import { esc, html, json, redirect, form, cookies, setCookie, randomId, now, normLinkedIn, normUrl, isEmail, slugify } from './lib.js';
-import { appPage, avatar, flash, modeSwitch, VERSION } from './ui.js';
+import { appPage, avatar, flash, okPop, modeSwitch, VERSION } from './ui.js';
 import { qrSvg, vcard, csv, parseScan, parseCsv, attendeeFromRow, linkedInSearchUrl } from './cards.js';
 import { newUser, LI_ICON } from './auth.js';
 import { colorsFromWebsite } from './colors.js';
@@ -88,7 +88,7 @@ export function scannerBox({ guest = false, event = '', choices = [], live = '' 
   return `<div class="card stack" id="scanner" data-mode="${guest ? 'guest' : 'user'}" style="max-width:560px">
 <div id="camwrap" style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:1/1;display:none"><video id="cam" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
 <div style="position:absolute;inset:18%;border:3px solid #FE1B04;border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div></div>
-<canvas id="cv" hidden></canvas>
+<canvas id="cv" hidden></canvas>${guest ? okPop() : ''}
 <div id="status" class="muted small" role="status">Camera is off.</div>
 <button class="btn block" id="start" type="button">Start camera</button>
 ${guest ? guestScans() : ''}
@@ -178,7 +178,7 @@ async function handleScan(req, env, user, origin) {
   const scored = f.raw ? await award(env, user, [r.score]) : 0; // pasted text gives no points
   if (r.limit) return redirect('/app/plan?e=' + encodeURIComponent('You used your included contacts. Get a pack or a Show Pass to keep scanning. Badges from QRNetworking events stay free.'), ck);
   if (r.error) return go('/app/scan', '', r.error);
-  return redirect('/app/contacts/' + r.id + '?m=' + encodeURIComponent(r.m + (scored ? ` +${POINTS} points. ${rankLine(await myRank(env, user))}` : '')), ck);
+  return redirect('/app/contacts/' + r.id + '?ok=1&m=' + encodeURIComponent(r.m + (scored ? ` +${POINTS} points. ${rankLine(await myRank(env, user))}` : '')), ck);
 }
 
 // ---------------- contacts ----------------
@@ -209,7 +209,7 @@ async function contactPage(env, user, url, id) {
   const f = (name, label, val, type = 'text') => `<div class="field"><label class="l" for="${name}">${label}</label><input class="inp" id="${name}" name="${name}" type="${type}" value="${esc(val)}"></div>`;
   return appPage({
     title: k.name || 'Contact', user, active: 'people',
-    body: `${flash(url)}<div class="head row">${avatar(k.name)}<div><h1>${esc(k.name || 'Unnamed contact')}</h1><p class="sub">${esc([k.title, k.company].filter(Boolean).join(' · '))}</p></div></div>
+    body: `${url.searchParams.get('ok') === '1' ? okPop(true) : ''}${flash(url)}<div class="head row">${avatar(k.name)}<div><h1>${esc(k.name || 'Unnamed contact')}</h1><p class="sub">${esc([k.title, k.company].filter(Boolean).join(' · '))}</p></div></div>
 <div class="row" style="margin-bottom:18px">
 ${k.linkedin_url ? `<a class="btn li" href="${esc(k.linkedin_url)}" target="_blank" rel="noopener">${LI_ICON} Connect on LinkedIn</a>` : `<a class="btn li" href="${esc(linkedInSearchUrl(k))}" target="_blank" rel="noopener">${LI_ICON} Find on LinkedIn</a>`}
 ${k.email ? `<a class="btn ghost" href="mailto:${esc(k.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyTxt)}">Send follow-up email</a>` : ''}

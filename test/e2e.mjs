@@ -129,6 +129,8 @@ r = await member('/app/scan', { method: 'POST', form: { raw: `https://www.qrnetw
 ok(r.loc.includes(c1), 'scanning the same badge again does not duplicate');
 r = await member('/app/scan', { method: 'POST', form: { event: 'Harbor Gala 2027', raw: 'BEGIN:VCARD\nVERSION:3.0\nFN:Val Card\nORG:Vandelay\nEMAIL:val@vandelay.test\nEND:VCARD' } });
 const c2 = (r.loc.match(/\/app\/contacts\/(k[a-z0-9]+)/) || [])[1]; ok(c2, 'scan vCard saves contact');
+r = await member(r.loc); ok(r.text.includes('class="okpop go"'), 'green check after a scan');
+r = await member('/app/scan', { method: 'POST', form: { raw: `${BASE}/c/gonebadge99` } }); ok(!r.loc.includes('ok=1'), 'no green check when nothing was saved');
 r = await member(`/app/contacts/${c2}`); ok(r.text.includes('type="hidden" name="event_name" value="CES 2027"') && !r.text.includes('Event where you met'), 'scan is saved under the live event, no event field');
 r = await member('/app/scan', { method: 'POST', form: { manual: 'XYZ-BADGE-000123' } }); ok(/\/app\/contacts\/k/.test(r.loc), 'unknown QR text saved for editing');
 r = await member(`/app/contacts/${c2}`, { method: 'POST', form: { name: 'Val Card', company: 'Vandelay', notes: 'Met at booth 12', event_name: 'Harbor Gala 2027', email: 'val@vandelay.test' } }); ok(r.loc.includes('Saved'), 'contact edited');

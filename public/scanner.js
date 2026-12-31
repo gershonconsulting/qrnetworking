@@ -19,6 +19,9 @@
   window.QRNScans = { load: load, store: store, add: add, badgeId: badgeId };
   var $ = function (id) { return document.getElementById(id); };
 
+  // Green check: shown only when the scan is really kept.
+  function check() { var o = $('okpop'); if (!o) return; o.classList.remove('go'); void o.offsetWidth; o.classList.add('go'); }
+
   // Signed-in pages: remind about scans made before registering.
   var w = $('waiting');
   if (w && load().length) { w.style.display = 'block'; $('waitn').textContent = load().length; }
@@ -50,7 +53,7 @@
   if (lock) {
     var ev0 = ''; try { ev0 = localStorage.getItem(EV) || ''; } catch (e) {}
     var res = add(lock.getAttribute('data-raw'), ev0);
-    if (res === 'added' || res === 'again') { $('reglink').href = '/auth/linkedin?next=%2Fapp%2Fclaim'; count(); }
+    if (res === 'added' || res === 'again') { $('reglink').href = '/auth/linkedin?next=%2Fapp%2Fclaim'; count(); if (res === 'added') check(); }
   }
 
   var root = $('scanner');
@@ -63,7 +66,8 @@
   function guestScan(text, typed) {
     var r = add(text, ev.value.trim(), typed);
     st.textContent = { added: 'Got it! Scan the next badge, or register to see who you scanned and your rank.', again: 'You already scanned this one.', full: 'You have ' + MAX + ' scans waiting. Register to save them.', blocked: 'This browser is blocking storage (private mode?). Register with LinkedIn first, then scan.', empty: 'Nothing was read. Try again.' }[r];
-    if (r === 'added' && navigator.vibrate) navigator.vibrate(80);
+    st.className = r === 'added' ? 'gotit' : 'muted small';
+    if (r === 'added') { check(); if (navigator.vibrate) navigator.vibrate(80); }
     count();
     if (r === 'added') $('reglink').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // keep the register button on screen
     return r;

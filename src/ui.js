@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.17.7';
+export const VERSION = '1.18.0';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -88,6 +88,14 @@ td{font-size:14px;padding:11px 12px;border-bottom:1px solid var(--line2);vertica
 .pfoot a{color:var(--muted)}
 .times{list-style:none;margin:16px 0 0;padding:0;max-height:240px;overflow:auto}.times li{display:flex;justify-content:space-between;padding:10px 4px;border-top:1px solid var(--line);font-size:14px}.times li span:last-child{color:#5B6472}
 #reglink{scroll-margin-bottom:20px}
+.okpop{display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;pointer-events:none}
+.okpop.go{display:flex;animation:okfade 1.5s ease-out forwards}
+.okpop span{width:150px;height:150px;border-radius:50%;background:#12A150;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.okpop.go span{animation:okin .25s ease-out}
+.gotit{color:#0B7A3B;font-weight:600}
+@keyframes okfade{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes okin{from{transform:scale(.6)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.okpop.go span{animation:none}}
 .indep{max-width:860px;margin:28px auto 0;font-size:13px;line-height:1.6;color:#5B6472;text-align:center}.indep b{display:block;font-size:15px;color:#141821;margin-bottom:4px}
 .main .indep{margin-top:56px;padding-top:18px;border-top:1px solid var(--line)}
 @media (max-width:640px){.top{padding:14px 16px}.wrap{padding:0 16px}}
@@ -154,6 +162,10 @@ export function initials(name) {
 export function avatar(name, picture) {
   return `<span class="av">${picture ? `<img src="${esc(picture)}" alt="">` : initials(name)}</span>`;
 }
+
+// Big green check in the middle of the screen when a scan is done (Olivier 2026-12-30). go = show it as the page opens;
+// (once: ok=1 leaves the address, so a reload does not repeat it); scanner.js shows it by adding the class. It never blocks taps and fades by itself.
+export const okPop = (go = false) => `<div class="okpop${go ? ' go' : ''}" id="okpop" aria-hidden="true"><span><svg width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>${go ? "<script>history.replaceState(null,'',location.href.replace(/([?&])ok=1&?/,'$1'))</script>" : ''}`;
 
 export function flash(url) {
   const m = url.searchParams.get('m'), e = url.searchParams.get('e');

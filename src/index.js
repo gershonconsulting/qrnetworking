@@ -69,7 +69,7 @@ export async function handle(req, env, ctx) {
       const id = await saveCardAsContact(env, user, c, liveEvent(env));
       if (id) await award(env, user, [{ ...scoreOf(user, null, c), contact_id: id === 'LIMIT' ? '' : id }].filter(s => s.person));
       if (id === 'LIMIT') return redirect('/app/plan?e=' + encodeURIComponent('You used your included contacts. Get a pack or a Show Pass to keep saving. Badges from QRNetworking events stay free.'));
-      return redirect(id ? `/app/contacts/${id}?m=${encodeURIComponent('Saved ' + (c.name || 'contact') + '.')}` : '/app/profile');
+      return redirect(id ? `/app/contacts/${id}?ok=1&m=${encodeURIComponent('Saved ' + (c.name || 'contact') + '.')}` : '/app/profile');
     }
     let saved = false;
     if (user && token !== 'demo') saved = !!(await env.DB.prepare('SELECT 1 FROM contacts WHERE user_id = ? AND source_token = ?').bind(user.id, token).first());
