@@ -219,3 +219,13 @@ test('usual address formats, each confirmed; first initial + last name stays a s
   x = await go(omeros, { 'dg@omeros.com': 'unknown' }, { apollo: a });
   assert.equal(x.r.email, 'dg@omeros.com'); assert.equal(x.r.email_ok, true);
 });
+
+test('Apollo switched off: never called, even with its key; Google still finds the profile', async () => {
+  const env = makeEnv({ SERPER_API_KEY: 's', APOLLO_API_KEY: 'a', LOOKUP_APOLLO: 'off' }), n = net({ google: [liOL], apollo: { first_name: 'Olivier' } });
+  scan(env, 'k1', OL); await runLookups(env, { fetchFn: n.f, wait });
+  assert.equal(get(env, 'k1').linkedin_url, 'https://www.linkedin.com/in/olivierattia');
+  env.db.prepare("UPDATE contacts SET lookup = 'pending', lookup_at = '', lookup_data = ? WHERE id = 'k1'").run(JSON.stringify({ picked: true, linkedin_url: 'https://www.linkedin.com/in/olivierattia', people: [] }));
+  await runLookups(env, { fetchFn: n.f, wait });
+  assert.ok(!['pending', 'working'].includes(get(env, 'k1').lookup)); assert.ok(!n.urls.some(u => u.includes('apollo')));
+  assert.equal(lookupOnScan({ APOLLO_API_KEY: 'a', LOOKUP_APOLLO: 'off' }, { name: 'A B', company: 'C' }), null);
+});

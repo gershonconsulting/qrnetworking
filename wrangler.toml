@@ -47,6 +47,7 @@ CONTEST_END = "2027-01-10T08:00:00.000Z" # January 9, 2027, end of day in Las Ve
 # Email + LinkedIn search after a scan (src/lookup.js). Runs only with its secrets below; LOOKUP = "off" stops it.
 # New people searched per day: per scanner and in total (protects the credits)
 LOOKUP = "on"
+LOOKUP_APOLLO = "off"   # Olivier 2026-12-31: our use needs Apollo's reseller contract ($7,500/year)
 LOOKUP_USER_DAY = "150"
 LOOKUP_DAY = "600"
 

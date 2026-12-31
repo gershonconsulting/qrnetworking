@@ -17,7 +17,9 @@ const MAX_TRIES = 3;
 const minutesAgo = n => new Date(Date.now() - n * 60000).toISOString();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export const lookupOn = env => env.LOOKUP !== 'off' && !!(env.APOLLO_API_KEY || env.SERPER_API_KEY || (env.SNOVIO_CLIENT_ID && env.SNOVIO_CLIENT_SECRET));
+// Apollo does not allow our use on its self-serve plans (its reply of 2026-12-31): LOOKUP_APOLLO = "off" keeps it out even while its key is saved.
+const apolloOn = env => !!env.APOLLO_API_KEY && env.LOOKUP_APOLLO !== 'off';
+export const lookupOn = env => env.LOOKUP !== 'off' && !!(apolloOn(env) || env.SERPER_API_KEY || (env.SNOVIO_CLIENT_ID && env.SNOVIO_CLIENT_SECRET));
 export const lookupOnScan = (env, p) => (lookupOn(env) && p.name && p.company && (!p.email || !p.linkedin_url) ? 'pending' : null);
 // Our own printed test badges (https://l4e.us/AKL/TEST01/..., the first pair of 2026-12-30, and B5G/555555 Girard). Never introduced automatically.
 export const isTestBadge = raw => /^https?:\/\/l4e\.us\/([^/]+\/TEST\d+|AKL\/(19645\/ATTIA|19646\/GIRARD)|B5G\/555555\/GIRARD)\//i.test(raw || '');
@@ -203,7 +205,7 @@ export async function lookupPerson(env, p, { fetchFn = fetch, budget = { left: B
   const note = e => { console.error('lookup', e.message); out.errors.push(e.message); };
   let several = false, weak = '', byName = null;
 
-  if (env.APOLLO_API_KEY) {
+  if (apolloOn(env)) {
     try {
       const a = byName = await apollo(env, call, p);
       if (a) {
@@ -223,7 +225,7 @@ export async function lookupPerson(env, p, { fetchFn = fetch, budget = { left: B
   }
   if (out.li_ok) out.people = [];
   // Google settled which profile it is: Apollo's address counts only when it belongs to exactly that profile.
-  if (out.li_ok && !out.email && env.APOLLO_API_KEY && !byName?.sure) {
+  if (out.li_ok && !out.email && apolloOn(env) && !byName?.sure) {
     try {
       const a = byName && profileId(byName.linkedin_url) === profileId(out.linkedin_url) ? byName : await apollo(env, call, { ...p, url: out.linkedin_url });
       if (a) {
@@ -326,6 +328,7 @@ const parse = s => { try { return JSON.parse(s || '{}') || {}; } catch { return 
 
 async function emailOfPicked(env, p, r, { fetchFn, budget }) {
   const out = { ...r, errors: [] };
+  if (!apolloOn(env)) return out; // chosen before Apollo was switched off
   try {
     const call = client(fetchFn, budget), a = await apollo(env, call, { ...p, url: r.linkedin_url });
     if (a?.email && await gone(env, call, a.email)) a.email = '';
@@ -393,7 +396,7 @@ export async function lookupAction(req, env, user, id) {
     await fill(env.DB, k, { linkedin_url: who.url, email: x.email_ok ? r.email : '' });
     if (!who.url) await env.DB.prepare("UPDATE contacts SET notes = trim(notes || char(10) || ?) WHERE id = ?").bind('Seen on: ' + who.page, id).run();
     const mail = k.email || x.email_ok;
-    await save(who.url && env.APOLLO_API_KEY && !mail ? 'pending' : !mail && r.email ? 'suggest' : 'found', x);
+    await save(who.url && apolloOn(env) && !mail ? 'pending' : !mail && r.email ? 'suggest' : 'found', x);
   } else if (v === 'none' && k.lookup === 'suggest') {
     const x = { ...r, people: [], linkedin_url: '', li_ok: false };
     await save(r.email && !k.email ? 'suggest' : 'none', x);
