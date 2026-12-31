@@ -1,7 +1,7 @@
 // Look and feel shared with the other Gershon.AI apps (events.gershon.ai): Geist, ink navy, Gershon red.
 import { esc } from './lib.js';
 
-export const VERSION = '1.20.0';
+export const VERSION = '1.20.1';
 
 export const LOGO = `<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#FE1B04"/><g fill="#fff"><rect x="6" y="6" width="8" height="8" rx="1.5"/><rect x="18" y="6" width="8" height="8" rx="1.5"/><rect x="6" y="18" width="8" height="8" rx="1.5"/><rect x="18" y="18" width="3.5" height="3.5"/><rect x="22.5" y="22.5" width="3.5" height="3.5"/><rect x="18" y="22.5" width="3.5" height="3.5" opacity=".6"/></g><g fill="#FE1B04"><rect x="8.5" y="8.5" width="3" height="3"/><rect x="20.5" y="8.5" width="3" height="3"/><rect x="8.5" y="20.5" width="3" height="3"/></g></svg>`;
 
@@ -88,6 +88,7 @@ td{font-size:14px;padding:11px 12px;border-bottom:1px solid var(--line2);vertica
 .pfoot a{color:var(--muted)}
 .times{list-style:none;margin:16px 0 0;padding:0;max-height:240px;overflow:auto}.times li{display:flex;justify-content:space-between;padding:10px 4px;border-top:1px solid var(--line);font-size:14px}.times li span:last-child{color:#5B6472}
 #reglink{scroll-margin-bottom:20px}
+.forgot{font-size:14px;margin:8px 0;text-align:center}.forgot summary{cursor:pointer;text-decoration:underline;padding:8px 0}.forgot ol{text-align:left;margin:6px 0 0;padding-left:20px;line-height:1.5}.forgot li{margin-bottom:6px}
 .inapp{position:relative;z-index:5;background:#FCEBD2;color:#5C3200;padding:14px 16px;font-size:15px;text-align:center}.inapp .btn{margin-top:10px}
 .okpop{display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;pointer-events:none}
 .okpop.go{display:flex;animation:okfade 1.5s ease-out forwards}

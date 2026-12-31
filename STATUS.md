@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-31)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.20.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.20.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0014 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -11,6 +11,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Scanner in the phone browser; contacts with notes, search, follow-up email, CSV + vCard export
 - ✅ Events: participants by form, CSV file or paste; printable QR badges on 6-per-sheet labels
 - ✅ Admin: invite users by LinkedIn email (Resend email optional), role, deactivate, delete
+- ✅ v1.20.1 "Forgot your LinkedIn password?" steps next to every register button. Olivier confirmed LinkedIn stays the only way to register (2026-12-31)
 - ✅ v1.20.0 Easier LinkedIn registration on phones (Olivier 2026-12-31: LinkedIn only): what to expect next to the button, "Open in Chrome" (Android) or "Copy the link" (iPhone) when the page is inside another app (public/inapp.js), 60 min instead of 10 to finish on LinkedIn, a second tap no longer breaks the first, retry keeps the scans page, and the reason of an unfinished registration on the Users page (visitors.login_note, migration 0014)
 - ✅ v1.19.2 LinkedIn profile links open the LinkedIn app on phones, the website if it is missing (Olivier 2026-12-30, public/li-app.js). People-search links and sign-in stay in the browser. ❌ Not yet tried on a real phone
 - ✅ v1.1.0 Any event, self-serve (Olivier 2026-12-10): anyone signs in with LinkedIn (OPEN_SIGNUP=1), creates their own events, uploads participants (CSV file or paste), prints badges. Organizers see only their events; admins see all. Categories: Attendee, Exhibitor, Sponsor, Staff. Scanner asks "Event you are at" (remembered); saved on each contact and used in the follow-up email

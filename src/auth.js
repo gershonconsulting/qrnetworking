@@ -51,6 +51,9 @@ export async function newUser(env, { email = null, name = '', role = 'member', l
 
 // What to expect, next to every register button (Olivier 2026-12-31: LinkedIn only, and people are on their phones).
 export const LI_HELP = "LinkedIn's website opens. If you are not signed in there, enter your LinkedIn password once. After that you stay signed in here for 30 days.";
+// Most people use the LinkedIn app and do not know their password (Olivier 2026-12-31). Only what we could confirm: "Forgot password?"
+// and the code. LinkedIn's one-time link and Google button are not promised, we could not confirm them on a phone.
+export const LI_FORGOT = `<details class="forgot"><summary>Forgot your LinkedIn password?</summary><ol><li>Press the LinkedIn button here. On LinkedIn's page, tap <b>Forgot password?</b></li><li>Enter the email or phone number of your LinkedIn account. Not sure which one? The LinkedIn app shows it in Settings, under <b>Sign in &amp; security</b>.</li><li>Follow LinkedIn's steps: it sends you a code, then you choose a new password.</li><li>Not back here after that? Open this page again in the same browser and press the LinkedIn button. Your scans are still here.</li></ol></details>`;
 
 export function loginPage(env, url) {
   const next = url.searchParams.get('next') || '';
@@ -63,6 +66,7 @@ export function loginPage(env, url) {
 ${err ? `<div class="err">${esc(err)}</div>` : ''}
 ${li ? `<a class="btn li block" href="/auth/linkedin${next ? '?next=' + encodeURIComponent(next) : ''}">${LI_ICON} Continue with LinkedIn</a>
 <p class="small" style="margin:10px 0">${LI_HELP}</p>
+${LI_FORGOT}
 <p class="muted small" style="margin:0">New here? The same button creates your account. We never post on LinkedIn.</p>` : '<div class="err">LinkedIn sign-in is not configured yet.</div>'}
 <p class="small" style="margin:0"><a href="/scan">Just want to scan? Start without an account</a></p>
 <p class="small muted" style="margin:0">By continuing you agree to the <a href="/terms">terms</a>, under Nevada law, and the <a href="/privacy">privacy policy</a>.</p></div></div>`,
