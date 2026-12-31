@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-31)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.19.1
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.19.2
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0013 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -11,6 +11,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 - ✅ Scanner in the phone browser; contacts with notes, search, follow-up email, CSV + vCard export
 - ✅ Events: participants by form, CSV file or paste; printable QR badges on 6-per-sheet labels
 - ✅ Admin: invite users by LinkedIn email (Resend email optional), role, deactivate, delete
+- ✅ v1.19.2 LinkedIn profile links open the LinkedIn app on phones, the website if it is missing (Olivier 2026-12-30, public/li-app.js). People-search links and sign-in stay in the browser. ❌ Not yet tried on a real phone
 - ✅ v1.1.0 Any event, self-serve (Olivier 2026-12-10): anyone signs in with LinkedIn (OPEN_SIGNUP=1), creates their own events, uploads participants (CSV file or paste), prints badges. Organizers see only their events; admins see all. Categories: Attendee, Exhibitor, Sponsor, Staff. Scanner asks "Event you are at" (remembered); saved on each contact and used in the follow-up email
 - ✅ v1.3.0 (Olivier 2026-12-10): Staff role (admin adds it under Users): participants + badges of every event, cannot delete events or manage users. Event host company: name, contact first/last name, website/domain, LinkedIn company page; event details editable. Participant form: first + last name. /PrivacyPolicy serves the policy (LinkedIn app URL)
 - ✅ v1.4.0 (Olivier 2026-12-10 "Access as a User, As Event Manager. Dashboard"): two dashboards with a switch. As a user (/app): card, scanner, contacts. As event manager (/app/manage): events, upcoming, participants, badge scans, per-event category split and scans (own events; staff/admin see all)

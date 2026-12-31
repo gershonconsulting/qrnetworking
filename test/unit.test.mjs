@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { parseScan, parseCsv, attendeeFromRow, vcard, csv, qrSvg } from '../src/cards.js';
 import { scannerBox } from '../src/app.js';
 import { liveEvent } from '../src/intro.js';
@@ -93,4 +94,13 @@ test('one live event: no event field; it comes back after the date', () => {
   const on = scannerBox({ event: 'Old Gala', live: 'CES 2027' }), off = scannerBox({ event: 'Old Gala', choices: ['Mia Meetup'] });
   assert.ok(on.includes('type="hidden" name="event" id="ev" value="CES 2027"') && !on.includes('Event you are at') && !on.includes('Old Gala'));
   assert.ok(off.includes('Event you are at') && off.includes('value="Old Gala"') && off.includes('<option value="Mia Meetup">'));
+});
+test('LinkedIn profile links: app on phones, website as backup', () => {
+  const w = {}; new Function('window', 'document', readFileSync(new URL('../public/li-app.js', import.meta.url), 'utf8'))(w, { addEventListener() {} });
+  const f = w.QRNLinkedIn, android = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36', ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile Safari/604.1';
+  assert.equal(f('https://fr.linkedin.com/in/jane-doe-1/?trk=x', android).go, 'intent://www.linkedin.com/in/jane-doe-1#Intent;scheme=https;package=com.linkedin.android;S.browser_fallback_url=https%3A%2F%2Fwww.linkedin.com%2Fin%2Fjane-doe-1;end');
+  assert.deepEqual(f('http://linkedin.com/in/jane-doe-1', ios), { href: 'https://www.linkedin.com/in/jane-doe-1' });
+  assert.equal(f('https://www.linkedin.com/in/jane', android.replace('Pixel 9)', 'Pixel 9; wv)')), null);
+  assert.equal(f('https://www.linkedin.com/in/jane', 'Mozilla/5.0 (Windows NT 10.0) Chrome/143.0.0.0'), null);
+  for (const u of ['https://www.linkedin.com/search/results/people/?keywords=x', 'https://evil.example/linkedin.com/in/jane', 'https://evil-linkedin.com/in/jane']) assert.equal(f(u, android), null);
 });
