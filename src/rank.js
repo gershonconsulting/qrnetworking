@@ -89,7 +89,7 @@ ${s('6. Fair play', 'We check the top scans before we give the prize. We remove 
 ${s('7. The prize', `One pair of ${PRIZE} (Ray-Ban Meta Gen 2 Wayfarer or similar). Approximate retail value: $379. One prize in total. It cannot be exchanged for cash. If it is not available, or cannot be delivered or used in the country of the winner, we give a prize of the same value or more. We pay delivery and send it within 30 days after the winner is confirmed. The winner pays any tax and customs duty due.`)}
 ${s('8. How the winner is told', 'By email on January 10, 2027, at the address of their QRNetworking account. The winner has 7 days to answer. After that the prize goes to the next eligible person.')}
 ${s('9. Your data', 'We use your account and scan count to rank you and to contact the winner. Other users see no names. We publish the name of the winner only with their consent. To ask who won, write to us before February 28, 2027.')}
-${s('10. Other terms', 'If fraud or a technical problem makes the contest unfair, we may change, pause or end it, and we then choose the winner from the valid scans made until that moment. New York law applies, without taking away rights that the law of your country gives you. Questions: <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>.')}
+${s('10. Other terms', 'If fraud or a technical problem makes the contest unfair, we may change, pause or end it, and we then choose the winner from the valid scans made until that moment. Nevada law applies, without taking away rights that the law of your country gives you (until December 31, 2026 these rules named New York law; nothing else changed). Questions: <a href="mailto:privacy@qrnetworking.com">privacy@qrnetworking.com</a>.')}
 </div></div>`,
   });
 }

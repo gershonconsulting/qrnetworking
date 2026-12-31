@@ -1,6 +1,6 @@
 # QRNetworking.com — STATUS (updated 2026-12-31)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.19.0
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.19.1
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0013 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
@@ -46,7 +46,7 @@ Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-
 
 - ✅ v1.17.5 Before registering, each scan also shows the ID number printed on the badge (Olivier 2026-12-30), still no name or company
 - ✅ v1.19.0 Alert at the first scan by someone without an account + visitor counts on Users (Olivier 2026-12-31, src/visitors.js, public/visit.js → POST /hit, table visitors): device, language, approximate city, source, number of scans; never the IP address or what was scanned; not linked to the account after registration; deleted after 365 days. Emails to NOTIFY_EMAIL one by one up to 30 per 24 h, then one grouped email an hour. Source from utm_source, referrer or an introduction invitation: put ?utm_source=… on campaign links
-- ✅ v1.19.0 Nevada law (Olivier 2026-12-31: people from abroad agree to Nevada rules, no EU consent prompt): terms, privacy policy section 8 (NRS 603A), line on scan, badge and sign-in pages. Not lawyer-reviewed. ❌ /prize still says New York law: published rules, Olivier to decide
+- ✅ v1.19.0 Nevada law (Olivier 2026-12-31: people from abroad agree to Nevada rules, no EU consent prompt): terms, privacy policy section 8 (NRS 603A), line on scan, badge and sign-in pages. Not lawyer-reviewed. v1.19.1: /prize rules too (Olivier 2026-12-31)
 - ✅ v1.18.0 Big green check when a scan is saved, with or without an account (Olivier 2026-12-30). Not shown for a badge already scanned (guest) or refused
 - ✅ v1.17.7 More emails: company website also found by its home page title, formats first.last / flast / firstlast / first_last each confirmed by MillionVerifier (flast stays a suggestion), Apollo's address is dropped when MillionVerifier says it no longer exists. Needs MILLIONVERIFIER_API_KEY
 - ✅ v1.17.6 CES 2027 test badge B5G/555555 Girard counts as a test badge (no automatic introduction, no ranking). B5G/506172 Attia does not: it is Olivier's real badge number
