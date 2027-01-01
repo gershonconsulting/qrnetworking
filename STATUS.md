@@ -1,9 +1,10 @@
 # QRNetworking.com — STATUS (updated 2026-12-31)
 
-Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.20.2
+Repo: gershonconsulting/qrnetworking · Branch: main · Version 1.21.0
 Deploy route: Cloudflare Worker `qrnetworking` + D1 `qrnetworking` (id 6d62f238-…, migrations 0001-0014 applied by hand via Cloudflare MCP). Push to main deploys once Workers Builds is connected.
 
 ## ✅ Done
+- ✅ 2027-01-01 (Olivier: Campaign's dashboard display is the norm for "All our platforms"): raised tiles, numbers that count up, dials next to percentages. Shared file ga-dash.js, copied unchanged from gershonconsulting/campaign docs/dashboard-standard. Display only, no figure changes.
 - ✅ Rebuilt from scratch (old Flutter app lived only in a dead novita.ai sandbox; no code recovered yet)
 - ✅ Homepage redesigned in the gershon.ai style (v1.2.0: navy hero, serif headline, bigger logo, LinkedIn-first CTA), privacy policy, terms
 - ✅ Sign-in: LinkedIn only (OIDC, client 786zlf9s8q5jt6). Built-in owner (APP_PASSWORD) at /login/owner, not linked anywhere
